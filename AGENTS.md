@@ -186,9 +186,12 @@ Evitar features enterprise prematuras.
 
 **Dashboard shell concluído** (branch `feature/dashboard-shell`):
 - Layout responsivo com sidebar fixa (`≥md`) e Sheet lateral (`<md`)
-- Header sticky com user menu (avatar + dropdown + signout via server action)
+- Header sticky com user menu (avatar + dropdown + signout via `onSelect` chamando server action)
 - Proteção de auth movida para `src/app/dashboard/layout.tsx`
 - Itens de navegação centralizados em `src/components/dashboard/nav-items.ts`
+- Active state via `usePathname` (match exato para `/dashboard`, `startsWith` para o resto)
+- Placeholders "Em desenvolvimento" para Transações, Investimentos, Contas e Configurações (`src/components/dashboard/in-development.tsx`)
+- Cards de resumo no dashboard com `border-b-4` colorido (`--success` / `--destructive`) e ícone com fundo tonal
 
 **Próximas etapas (MVP produto):**
 1. Estruturas de dados financeiros (schema Supabase)
@@ -224,6 +227,8 @@ src/
 - **User metadata Google:** ler `user.user_metadata.full_name || .name` e `.avatar_url || .picture` (Google OAuth retorna `picture`)
 - **Botão de ícone:** usar `<Button variant="ghost" size="icon-sm">` com ícone do `lucide-react`
 - **Active nav state:** comparar `pathname === href` OU `pathname.startsWith(href)` (exceto para `/dashboard` raiz, que exige match exato)
+- **Server action em DropdownMenuItem:** chamar via `onSelect` com `event.preventDefault()` (Radix bloqueia `<form action>` dentro do Item)
+- **Cores semânticas:** `--success` (verde) e `--destructive` (vermelho) disponíveis como `bg-success`, `text-success`, `border-success`, etc.
 
 ---
 
