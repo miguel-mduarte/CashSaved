@@ -1,37 +1,52 @@
 import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/login");
-  }
+  const name =
+    user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? user?.email;
 
   return (
-    <main className="p-8">
-        <h1 className="text-2xl font-bold">
-            Bem-vindo, {user.email}
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Bem-vindo, {name}
         </h1>
-        <form
-            action={async () => {
-                "use server";
+        <p className="text-sm text-muted-foreground">
+          Aqui está um resumo das suas finanças.
+        </p>
+      </div>
 
-                const supabase = await createClient();
-
-                await supabase.auth.signOut();
-
-                redirect("/login");
-            }}
-        >
-            <button className="mt-4 rounded-xl border px-4 py-2">
-                Sair
-            </button>
-        </form>
-    </main>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Saldo total</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <span className="text-2xl font-semibold">R$ 0,00</span>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Receitas do mês</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <span className="text-2xl font-semibold">R$ 0,00</span>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Despesas do mês</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <span className="text-2xl font-semibold">R$ 0,00</span>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
