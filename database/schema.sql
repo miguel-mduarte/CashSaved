@@ -98,3 +98,108 @@ execute function update_updated_at_column();
 alter table profiles enable row level security;
 alter table categories enable row level security;
 alter table transactions enable row level security;
+
+-- =========================================
+-- PROFILES POLICIES
+-- =========================================
+
+create policy "Users can view own profile"
+on profiles
+for select
+using (
+  auth.uid() = id
+);
+
+create policy "Users can insert own profile"
+on profiles
+for insert
+with check (
+  auth.uid() = id
+);
+
+create policy "Users can update own profile"
+on profiles
+for update
+using (
+  auth.uid() = id
+);
+
+-- =========================================
+-- CATEGORIES POLICIES
+-- =========================================
+
+create policy "Users can view own categories"
+on categories
+for select
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can create own categories"
+on categories
+for insert
+with check (
+  auth.uid() = user_id
+);
+
+create policy "Users can update own categories"
+on categories
+for update
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can delete own categories"
+on categories
+for delete
+using (
+  auth.uid() = user_id
+);
+
+-- =========================================
+-- TRANSACTIONS POLICIES
+-- =========================================
+
+create policy "Users can view own transactions"
+on transactions
+for select
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can create own transactions"
+on transactions
+for insert
+with check (
+  auth.uid() = user_id
+);
+
+create policy "Users can update own transactions"
+on transactions
+for update
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can delete own transactions"
+on transactions
+for delete
+using (
+  auth.uid() = user_id
+);
+
+-- =========================================
+-- GRANTS
+-- =========================================
+
+grant select, insert, update, delete
+on profiles
+to authenticated;
+
+grant select, insert, update, delete
+on categories
+to authenticated;
+
+grant select, insert, update, delete
+on transactions
+to authenticated;
