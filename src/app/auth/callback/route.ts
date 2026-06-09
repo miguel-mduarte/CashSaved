@@ -9,7 +9,31 @@ export async function GET(request: Request) {
   if (code) {
     const supabase = await createClient();
 
-    await supabase.auth.exchangeCodeForSession(code);
+    const { error: exchangeError } =
+      await supabase.auth.exchangeCodeForSession(code);
+
+    if (!exchangeError) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .upsert(
+            {
+              id: user.id,
+              full_name: user.user_metadata.full_name ?? null,
+              avatar_url: user.user_metadata.avatar_url ?? null,
+            },
+            { onConflict: "id" }
+          );
+
+        if (profileError) {
+          console.error("Failed to sync user profile", profileError);
+        }
+      }
+    }
   }
 
   return NextResponse.redirect(`${origin}/dashboard`);
