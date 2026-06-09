@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
+import { CashSavedIcon } from "@/components/brand/cashsaved-icon";
 
 import {
   Card,
@@ -39,6 +40,9 @@ export function LoginForm({
     >
       <Card>
         <CardHeader className="text-center">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <CashSavedIcon className="size-7" />
+          </div>
           <CardTitle className="text-2xl">
             Welcome to CashSaved
           </CardTitle>

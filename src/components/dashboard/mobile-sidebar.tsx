@@ -10,6 +10,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { CashSavedIcon } from "@/components/brand/cashsaved-icon";
 import { SidebarNav } from "./sidebar-nav";
 
 export function MobileSidebar() {
@@ -25,7 +26,10 @@ export function MobileSidebar() {
       </SheetTrigger>
       <SheetContent side="left" className="w-72 p-0">
         <SheetHeader className="border-b">
-          <SheetTitle>CashSaved</SheetTitle>
+          <SheetTitle className="flex items-center gap-2">
+            <CashSavedIcon className="text-primary" />
+            CashSaved
+          </SheetTitle>
         </SheetHeader>
         <SidebarNav onNavigate={() => setOpen(false)} />
       </SheetContent>

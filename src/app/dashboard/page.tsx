@@ -1,58 +1,138 @@
+import { redirect } from "next/navigation";
+import { FinancialOverview } from "@/components/dashboard/financial-overview";
+import {
+  type Category,
+  calculateFinancialMetrics,
+  getMonthRange,
+  getPreviousMonthRange,
+  getNextMonthRange,
+} from "@/lib/financial-metrics";
+import { formatMonth } from "@/lib/formatters";
 import { createClient } from "@/lib/supabase/server";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { cn } from "@/lib/utils";
+import type { Transaction } from "@/types/transaction";
 
-type Accent = "neutral" | "success" | "destructive";
+function parseMonthParam(month?: string | string[]) {
+  const value = Array.isArray(month) ? month[0] : month;
+  if (!value) return null;
 
-interface SummaryCardProps {
-  title: string;
-  amount: string;
-  icon: React.ReactNode;
-  accent?: Accent;
+  const match = /^([0-9]{4})-([0-9]{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  if (monthIndex < 0 || monthIndex > 11) return null;
+
+  const date = new Date(year, monthIndex, 1);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-const accentBorder: Record<Accent, string> = {
-  neutral: "border-b-4 border-border",
-  success: "border-b-4 border-success",
-  destructive: "border-b-4 border-destructive",
-};
-
-const accentIcon: Record<Accent, string> = {
-  neutral: "bg-muted text-muted-foreground",
-  success: "bg-success/10 text-success",
-  destructive: "bg-destructive/10 text-destructive",
-};
-
-function SummaryCard({ title, amount, icon, accent = "neutral" }: SummaryCardProps) {
-  return (
-    <Card className={cn(accentBorder[accent])}>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-sm text-muted-foreground">{title}</CardTitle>
-        <div
-          className={cn(
-            "flex size-9 items-center justify-center rounded-full",
-            accentIcon[accent]
-          )}
-        >
-          {icon}
-        </div>
-      </CardHeader>
-      <CardContent>
-        <span className="text-2xl font-semibold">{amount}</span>
-      </CardContent>
-    </Card>
-  );
+function formatMonthParam(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
 }
 
-export default async function DashboardPage() {
+function calculatePercentChange(current: number, previous: number) {
+  if (previous === 0) return null;
+  return ((current - previous) / Math.abs(previous)) * 100;
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ month?: string | string[] }>;
+}) {
+  const params = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user) {
+    redirect("/login");
+  }
+
   const name =
-    user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? user?.email;
+    user.user_metadata?.full_name ?? user.user_metadata?.name ?? user.email;
+  const selectedDate = parseMonthParam(params?.month) ?? new Date();
+  const monthRange = getMonthRange(selectedDate);
+  const previousMonthRange = getPreviousMonthRange(selectedDate);
+  const nextMonthRange = getNextMonthRange(selectedDate);
+  const prevMonth = formatMonthParam(previousMonthRange.start);
+  const nextMonth = formatMonthParam(nextMonthRange.start);
+
+  const [
+    monthlyTransactionsResult,
+    previousMonthlyTransactionsResult,
+    recentTransactionsResult,
+    categoriesResult,
+  ] = await Promise.all([
+    supabase
+      .from("transactions")
+      .select(
+        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .gte("transaction_date", monthRange.startDate)
+      .lt("transaction_date", monthRange.endDate)
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("transactions")
+      .select(
+        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .gte("transaction_date", previousMonthRange.startDate)
+      .lt("transaction_date", previousMonthRange.endDate)
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("transactions")
+      .select(
+        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("categories")
+      .select("id, name, color")
+      .eq("user_id", user.id),
+  ]);
+
+  const monthlyTransactions = (monthlyTransactionsResult.data ??
+    []) as Transaction[];
+  const previousMonthlyTransactions = (
+    previousMonthlyTransactionsResult.data ?? []
+  ) as Transaction[];
+  const recentTransactions = (recentTransactionsResult.data ??
+    []) as Transaction[];
+  const categories = (categoriesResult.data ?? []) as Category[];
+  const metrics = calculateFinancialMetrics({
+    transactions: monthlyTransactions,
+    categories,
+  });
+
+  const previousMetrics = calculateFinancialMetrics({
+    transactions: previousMonthlyTransactions,
+    categories,
+  });
+  const comparison = {
+    balanceChange: calculatePercentChange(
+      metrics.monthlyBalance,
+      previousMetrics.monthlyBalance
+    ),
+    incomeChange: calculatePercentChange(
+      metrics.monthlyIncome,
+      previousMetrics.monthlyIncome
+    ),
+    expenseChange: calculatePercentChange(
+      metrics.monthlyExpense,
+      previousMetrics.monthlyExpense
+    ),
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -65,26 +145,14 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <SummaryCard
-          title="Saldo total"
-          amount="R$ 0,00"
-          icon={<Wallet className="size-4" />}
-          accent="neutral"
-        />
-        <SummaryCard
-          title="Receitas do mês"
-          amount="R$ 0,00"
-          icon={<TrendingUp className="size-4" />}
-          accent="success"
-        />
-        <SummaryCard
-          title="Despesas do mês"
-          amount="R$ 0,00"
-          icon={<TrendingDown className="size-4" />}
-          accent="destructive"
-        />
-      </div>
+      <FinancialOverview
+        metrics={metrics}
+        monthLabel={formatMonth(monthRange.start)}
+        prevMonth={prevMonth}
+        nextMonth={nextMonth}
+        comparison={comparison}
+        recentTransactions={recentTransactions}
+      />
     </div>
   );
 }
