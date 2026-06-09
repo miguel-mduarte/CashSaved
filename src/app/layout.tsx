@@ -14,11 +14,14 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/cashsaved-icon.svg",
-        type: "image/svg+xml",
+        url: "/cashsaved-192.png",
+        sizes: "192x192",
+        type: "image/png",
       },
     ],
+    apple: "/cashsaved-192.png",
   },
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({
