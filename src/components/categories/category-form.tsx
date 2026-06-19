@@ -10,6 +10,14 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { categoryTypeLabels, categoryTypes } from "@/types/category";
 
 export function CategoryForm() {
   return (
@@ -29,6 +37,21 @@ export function CategoryForm() {
                 placeholder="Ex: Alimentação"
                 required
               />
+            </Field>
+            <Field>
+              <FieldLabel>Tipo</FieldLabel>
+              <Select name="type" defaultValue="expense">
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {categoryTypeLabels[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field>
               <FieldLabel>Cor</FieldLabel>

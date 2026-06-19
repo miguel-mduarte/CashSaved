@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { categoryColors, type CategoryColor } from "@/types/category";
+import {
+  categoryColors,
+  categoryTypes,
+  type Category,
+  type CategoryColor,
+  type CategoryType,
+} from "@/types/category";
 
 function normalizeText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value.trim() : "";
@@ -17,6 +23,19 @@ function isUuid(value: string) {
 
 function isCategoryColor(value: string): value is CategoryColor {
   return categoryColors.some((color) => color.value === value);
+}
+
+function isCategoryType(value: string): value is CategoryType {
+  return categoryTypes.includes(value as CategoryType);
+}
+
+// Cor determinística a partir do nome, para categorias criadas automaticamente.
+function pickColorForName(name: string) {
+  let sum = 0;
+  for (const char of name) {
+    sum += char.charCodeAt(0);
+  }
+  return categoryColors[sum % categoryColors.length].value;
 }
 
 async function getAuthenticatedContext() {
@@ -38,11 +57,55 @@ function refreshCategoryData() {
   revalidatePath("/dashboard");
 }
 
+export type CreateCategoryResult =
+  | { ok: true; category: Category }
+  | { ok: false };
+
+// Cria uma categoria e devolve o registro, sem redirect — usada na importação
+// para criar categorias sugeridas sem perder o estado da revisão.
+export async function createCategoryFromSuggestion(
+  name: string,
+  type: CategoryType
+): Promise<CreateCategoryResult> {
+  const trimmed = typeof name === "string" ? name.trim() : "";
+
+  if (!trimmed || trimmed.length > 60 || !isCategoryType(type)) {
+    return { ok: false };
+  }
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const { data, error } = await supabase
+    .from("categories")
+    .insert({
+      user_id: user.id,
+      name: trimmed,
+      color: pickColorForName(trimmed),
+      type,
+    })
+    .select("id, user_id, name, color, type, created_at, updated_at")
+    .single();
+
+  if (error || !data) {
+    console.error("Failed to create category from suggestion", error);
+    return { ok: false };
+  }
+
+  refreshCategoryData();
+
+  return { ok: true, category: data as Category };
+}
+
 export async function createCategory(formData: FormData) {
   const name = normalizeText(formData.get("name"));
   const color = normalizeText(formData.get("color"));
+  const type = normalizeText(formData.get("type"));
 
-  if (!name || name.length > 60 || !isCategoryColor(color)) {
+  if (
+    !name ||
+    name.length > 60 ||
+    !isCategoryColor(color) ||
+    !isCategoryType(type)
+  ) {
     redirect("/dashboard/categories?status=invalid");
   }
 
@@ -51,6 +114,7 @@ export async function createCategory(formData: FormData) {
     user_id: user.id,
     name,
     color,
+    type,
   });
 
   if (error) {
@@ -66,15 +130,22 @@ export async function updateCategory(formData: FormData) {
   const id = normalizeText(formData.get("id"));
   const name = normalizeText(formData.get("name"));
   const color = normalizeText(formData.get("color"));
+  const type = normalizeText(formData.get("type"));
 
-  if (!isUuid(id) || !name || name.length > 60 || !isCategoryColor(color)) {
+  if (
+    !isUuid(id) ||
+    !name ||
+    name.length > 60 ||
+    !isCategoryColor(color) ||
+    !isCategoryType(type)
+  ) {
     redirect("/dashboard/categories?status=invalid");
   }
 
   const { supabase, user } = await getAuthenticatedContext();
   const { count, error } = await supabase
     .from("categories")
-    .update({ name, color }, { count: "exact" })
+    .update({ name, color, type }, { count: "exact" })
     .eq("id", id)
     .eq("user_id", user.id);
 
