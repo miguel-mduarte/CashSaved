@@ -8,6 +8,7 @@ import {
   type TransactionFilterType,
   transactionFilterTypes,
 } from "@/types/transaction";
+import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
 
 type TransactionsPageProps = {
@@ -82,7 +83,7 @@ export default async function TransactionsPage({
   let query = supabase
     .from("transactions")
     .select(
-      "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
+      "id, user_id, category_id, account_id, credit_card_id, title, description, amount, type, transaction_date, created_at, updated_at"
     )
     .eq("user_id", user.id);
 
@@ -98,19 +99,36 @@ export default async function TransactionsPage({
     query = query.lte("transaction_date", to);
   }
 
-  const [transactionsResult, categoriesResult] = await Promise.all([
-    query
-      .order("transaction_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("categories")
-      .select("id, user_id, name, color, created_at, updated_at")
-      .eq("user_id", user.id)
-      .order("name"),
-  ]);
+  const [transactionsResult, categoriesResult, accountsResult, cardsResult] =
+    await Promise.all([
+      query
+        .order("transaction_date", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("categories")
+        .select("id, user_id, name, color, type, created_at, updated_at")
+        .eq("user_id", user.id)
+        .order("name"),
+      supabase
+        .from("accounts")
+        .select(
+          "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
+        )
+        .eq("user_id", user.id)
+        .order("name"),
+      supabase
+        .from("credit_cards")
+        .select(
+          "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at"
+        )
+        .eq("user_id", user.id)
+        .order("name"),
+    ]);
 
   const transactions = (transactionsResult.data ?? []) as Transaction[];
   const categories = (categoriesResult.data ?? []) as Category[];
+  const accounts = (accountsResult.data ?? []) as Account[];
+  const cards = (cardsResult.data ?? []) as CreditCard[];
 
   return (
     <div className="flex flex-col gap-6">
@@ -125,10 +143,16 @@ export default async function TransactionsPage({
       <TransactionFilters type={selectedType} from={from} to={to} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <TransactionForm categories={categories} />
+        <TransactionForm
+          categories={categories}
+          accounts={accounts}
+          cards={cards}
+        />
         <TransactionList
           transactions={transactions}
           categories={categories}
+          accounts={accounts}
+          cards={cards}
         />
       </div>
     </div>

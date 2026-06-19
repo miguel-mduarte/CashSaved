@@ -35,7 +35,19 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import type { Category } from "@/types/category";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import {
+  categoryTypeLabels,
+  categoryTypes,
+  type Category,
+} from "@/types/category";
 
 function DeleteCategoryButton({ category }: { category: Category }) {
   return (
@@ -109,6 +121,21 @@ function EditCategoryDialog({ category }: { category: Category }) {
               />
             </Field>
             <Field>
+              <FieldLabel>Tipo</FieldLabel>
+              <Select name="type" defaultValue={category.type}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {categoryTypeLabels[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
               <FieldLabel>Cor</FieldLabel>
               <CategoryColorSelect defaultValue={category.color} />
             </Field>
@@ -149,9 +176,21 @@ export function CategoryList({ categories }: { categories: Category[] }) {
                     backgroundColor: category.color ?? "var(--muted-foreground)",
                   }}
                 />
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {category.name}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {category.name}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs",
+                      category.type === "income"
+                        ? "text-success"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {categoryTypeLabels[category.type]}
+                  </span>
+                </div>
                 <div className="flex items-center gap-1">
                   <EditCategoryDialog category={category} />
                   <DeleteCategoryButton category={category} />

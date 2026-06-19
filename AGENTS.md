@@ -233,6 +233,9 @@ Evitar features enterprise prematuras.
 - Cores semânticas selecionáveis e armazenadas no banco
 - Exclusão usa `on delete set null`, preservando transações existentes
 - Categorias disponíveis nos formulários de criação e edição de transações
+- Categorias têm `type` (`income` / `expense`) — entradas (ex: Salário, Bolsa) e saídas; versionado em `database/schema.sql` e migração `database/migrations/20260619_category_type.sql` (default `expense`)
+- Formulários de transação/importação filtram as categorias pelo tipo selecionado (receita mostra só categorias de entrada, e vice-versa)
+- Regras de categorização da importação são tipadas; `suggestCategoryId`/`suggestCategoryName` recebem o `type` e só casam categorias do mesmo tipo
 
 **Branding inicial concluído:**
 - Ícone do porquinho adicionado em `public/cashsaved-icon.svg`
@@ -249,6 +252,21 @@ Evitar features enterprise prematuras.
 - `src/lib/financial-metrics.ts` centraliza cálculo de métricas e agrupamentos
 - `src/lib/formatters.ts` centraliza formatação de moeda, data curta e mês
 - `src/components/dashboard/financial-overview.tsx` renderiza cards, categorias e recentes
+
+**Forecast Engine inicial concluído** (P1):
+- Rota `/dashboard/forecast` adicionada à navegação lateral
+- `planned_expenses` versionada em `database/schema.sql` e migração incremental `database/migrations/20260616_forecast_engine.sql`
+- Evolução de recorrência versionada em `database/migrations/20260616_forecast_recurrence.sql`
+- CRUD completo de planejamentos financeiros com Server Actions em `src/actions/forecast.ts`
+- Tipos de domínio centralizados em `src/types/forecast.ts`
+- Forecast dos próximos 12 meses calculado em `src/lib/forecast-engine.ts`
+- Forecast considera `transactions` registradas e `planned_expenses`
+- `planned_expenses` suporta `type` (`income` / `expense`) e `recurrence` (`once` / `monthly`)
+- Receitas previstas e despesas planejadas podem ser únicas ou recorrentes mensalmente
+- `planned_expense_overrides` permite ajustar uma ocorrência mensal específica sem alterar a recorrência base
+- Para cada mês calcula receitas registradas, receitas previstas, despesas registradas, despesas planejadas e saldo previsto
+- Indicadores visuais destacam saldo negativo e saldo baixo usando `--destructive`; meses saudáveis usam `--success`
+- UI separada em `src/components/forecast/forecast-page.tsx`, `forecast-summary.tsx`, `planned-expense-form.tsx` e `planned-expenses-list.tsx`
 
 **Investimentos MVP implementado:**
 - Schema central em `database/schema.sql` cobre catálogo de ativos, cotações, portfólios e operações
@@ -272,11 +290,47 @@ Evitar features enterprise prematuras.
 - Suporte a crypto: usa o mesmo modelo de stocks com `type='crypto'`, `market` opcional (ex: `BINANCE`, `ETH`) e `metadata` para campos específicos (rede, contrato)
 - Suporte a stocks: `market` identifica a bolsa (`B3`, `NYSE`, `NASDAQ`); `currency` permite separar BRL vs USD por ativo
 
+**Módulo de Contas e Cartões concluído:**
+- Rota `/dashboard/accounts` substituiu o placeholder "Em desenvolvimento"
+- CRUD completo de contas bancárias e cartões de crédito com Server Actions em `src/actions/accounts.ts`
+- Tipos de domínio centralizados em `src/types/account.ts` (`Account`, `CreditCard`, `AccountsSummary`, listas de tipos/bandeiras/labels)
+- Contas (`accounts`): `name`, `bank`, `type` (`checking`/`savings`/`cash`/`investment`), `initial_balance` (`numeric(12,2)`, aceita negativo), `color`
+- Cartões (`credit_cards`): `name`, `bank`, `brand` (`visa`/`mastercard`/`elo`/`amex`/`hipercard`/`other`), `credit_limit`, `used_amount`, `closing_day`, `due_day` (1–31), `color`
+- Dashboard de contas exibe saldo total, limite total, limite utilizado e limite disponível (somatórios calculados na página)
+- Listagem de contas mostra nome, banco/tipo e saldo; saldo negativo destacado com `--destructive`
+- Listagem de cartões mostra limite, utilizado, disponível e barra visual de utilização
+- Indicadores semânticos no cartão: utilização > 80% usa âmbar (`amber-500`); > 100% usa `--destructive` ("Limite estourado")
+- Cores reutilizam a paleta de `categoryColors` via `accountColors`
+- UI separada em `src/components/accounts/` (`accounts-summary`, `account-form`, `account-list`, `credit-card-form`, `credit-card-list`, `account-color-select`)
+- Implementação serve de fundação para Open Finance, Forecast Engine, parcelamentos e assinaturas (sem integrá-los ainda)
+- Tabelas `accounts` e `credit_cards` versionadas em `database/schema.sql` e na migração incremental `database/migrations/20260619_accounts_cards.sql` (RLS por `auth.uid() = user_id`, triggers de `updated_at`, grants para `authenticated`)
+- `credit_cards` aplica checks de `credit_limit >= 0`, `used_amount >= 0` e `closing_day`/`due_day` entre 1 e 31
+- Relacionamento cartão → conta: `credit_cards.account_id` (`not null`, `on delete cascade`) — uma conta tem N cartões, um cartão pertence a uma conta; formulário/edição de cartão exigem uma conta existente
+- Relacionamento transação → conta/cartão: `transactions.account_id` e `transactions.credit_card_id` (`on delete set null`), com `transactions_single_source_check` garantindo no máximo um dos dois preenchido
+- Transações trazem um seletor "Conta ou cartão" (`TransactionSourceSelect`, campo `source` codificado como `account:<id>` / `card:<id>` / `none`); vínculo é opcional para não quebrar lançamentos existentes
+
+**Importação de extratos (V1) concluída:**
+- Rota `/dashboard/import` adicionada à navegação lateral (ícone `Upload`)
+- Parsing 100% no cliente (funções puras), sem upload/armazenamento de arquivo; Server Action faz apenas o insert em lote revalidando tudo
+- Formatos suportados no V1: **OFX (genérico)**, **CSV Nubank** e **CSV Inter**; PDF fica para iteração futura
+- `src/types/import.ts` define o formato interno único `ImportedTransaction` (`date`, `description`, `amount` positivo, `type`, `externalId?`)
+- `src/lib/imports/`: `detect-bank.ts` (detecção + orquestração `parseStatement`), `normalize.ts` (datas/valores BR e OFX), `parse-csv.ts`, `parse-ofx.ts`, `parsers/nubank.ts`, `parsers/inter.ts`, `categorize.ts` (regras → nome de categoria)
+- Valores normalizados como `amount` positivo + `type` (sinal define income/expense), consistente com `transactions`
+- Categorização automática (`categorize.ts`): (1) aprende do histórico já categorizado do usuário (`buildCategoryLearning`), (2) cai para regras estáticas; `cleanDescription` remove ruído bancário ("Pix enviado", "Compra no débito -", "Cp :12345-", números) antes de casar; `suggestCategoryId` só devolve id de categoria existente
+- Sugestão de criação de categorias: quando uma regra sugere um nome que o usuário não tem, a revisão oferece criar a categoria inline via `createCategoryFromSuggestion` (Server Action que retorna o registro, sem redirect, preservando o estado da revisão); cor escolhida deterministicamente pelo nome; ao criar, a nova categoria é aplicada às linhas correspondentes
+- Itaú e Santander são cobertos pelo parser OFX genérico; parsers CSV específicos desses bancos ficaram fora por falta de amostras reais
+- Tela de revisão (`src/components/imports/`): `file-dropzone.tsx` (drag & drop), `import-review.tsx` (lista editável + categoria por linha + remoção + contagem de categorizadas) e `import-page.tsx` (orquestra upload → revisão e constrói o aprendizado de categorias)
+- Importação exige escolher **conta/cartão de destino** (reusa `TransactionSourceSelect`); todas as transações são vinculadas a esse destino
+- `src/actions/imports.ts` (`createImportedTransactions`) revalida cada linha, valida posse de categorias e do destino, e insere em lote (limite de 5000 linhas)
+- Detecção de recorrências (Fase 6) e insights pós-importação (Fase 9) ainda não implementados — ver `Importacoes-de-extratos.md`
+- Extratos de teste ficam em `exemplos-extratos/` (no `.gitignore` — dados financeiros pessoais, não versionar)
+
 **Próximas etapas (MVP produto):**
-1. Aplicar/validar o schema atualizado de investimentos no Supabase
-2. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
-3. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
-4. Open Finance
+1. Aplicar/validar as migrações `20260616_forecast_engine.sql`, `20260616_forecast_recurrence.sql` e `20260619_accounts_cards.sql` no Supabase se ainda não aplicadas
+2. Evoluir forecast com parcelamentos, assinaturas e alertas financeiros
+3. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
+4. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
+5. Open Finance
 
 ---
 
@@ -295,8 +349,11 @@ src/
 │   ├── login/
 │   └── page.tsx
 ├── components/
+│   ├── accounts/             # Contas bancárias, cartões e resumo financeiro
+│   ├── imports/              # Upload, parsing e revisão de extratos
 │   ├── categories/           # CRUD e seleção de categorias
 │   ├── dashboard/            # Shell: sidebar, header, user-menu, actions
+│   ├── forecast/             # Forecast Engine, receitas previstas e despesas planejadas
 │   ├── investments/          # Carteiras, operações e holdings
 │   ├── transactions/         # UI específica de transações
 │   └── ui/                   # shadcn primitives
@@ -332,9 +389,19 @@ src/
 - **Brand icon:** usar `CashSavedIcon`, que herda `currentColor`; evitar `<img>` quando o ícone precisar acompanhar o tema
 - **Métricas financeiras:** manter cálculos agregados em `src/lib/financial-metrics.ts`; componentes de dashboard devem receber métricas prontas
 - **Formatadores:** reutilizar `src/lib/formatters.ts` para moeda e datas em vez de recriar `Intl.NumberFormat`/`Intl.DateTimeFormat`
+- **Forecast:** manter cálculo de previsão em `src/lib/forecast-engine.ts`; componentes recebem meses já calculados
+- **Planejamentos financeiros:** CRUD em `src/actions/forecast.ts`; sempre filtrar mutações por `.eq("id", id).eq("user_id", user.id)`
+- **Recorrências do forecast:** usar `planned_expenses.recurrence = 'monthly'` para recorrências mensais; ajustes de mês específico ficam em `planned_expense_overrides`
 - **Investimentos:** `quantity` e `price` em `numeric(20,8)` (precisão de crypto); `fees` em `numeric(12,2)`; sempre referenciar `assets(id)` em vez de duplicar ticker/nome
 - **Catálogo de ativos:** `assets` é compartilhado globalmente e permite criação autenticada no MVP; identificar ativos por `(symbol, market)`
 - **Holdings:** derivar de `investment_transactions` em runtime (custo médio, posição, P&L); não criar tabela materializada sem necessidade comprovada
+- **Contas e cartões:** CRUD em `src/actions/accounts.ts`; sempre filtrar mutações por `.eq("id", id).eq("user_id", user.id)`; `accounts.initial_balance` aceita negativo, limites/faturas de `credit_cards` são `>= 0` e dias entre 1 e 31
+- **Resumo de contas:** somatórios (saldo, limite total/utilizado/disponível) calculados na página server-rendered; componentes de UI recebem o resumo pronto
+- **Utilização de crédito:** indicadores semânticos no cartão — âmbar para > 80% e `--destructive` para > 100%
+- **Cartão pertence a conta:** sempre exigir `account_id` válido e do próprio usuário ao criar/editar cartão (`resolveOwnedAccountId`)
+- **Vínculo de transação:** validar a posse de conta/cartão no Server Action via `resolveTransactionSource`; nunca preencher `account_id` e `credit_card_id` ao mesmo tempo
+- **Parsers de extrato:** todo parser retorna `ImportedTransaction[]` (formato interno único); manter parsing como funções puras em `src/lib/imports/`, sem efeitos colaterais nem acesso ao Supabase
+- **Importação:** parsing no cliente; persistência só via `createImportedTransactions`, que revalida cada linha e a posse de categoria/destino antes do insert
 
 ---
 

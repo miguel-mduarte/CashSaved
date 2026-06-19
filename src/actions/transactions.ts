@@ -99,8 +99,50 @@ async function resolveCategoryId({
   return data.id;
 }
 
+// Resolve o vínculo "account:<id>" | "card:<id>" | "none" garantindo posse.
+async function resolveTransactionSource({
+  value,
+  userId,
+  supabase,
+}: {
+  value: FormDataEntryValue | null;
+  userId: string;
+  supabase: Awaited<ReturnType<typeof createClient>>;
+}) {
+  const raw = normalizeText(value);
+
+  if (!raw || raw === "none") {
+    return { account_id: null, credit_card_id: null };
+  }
+
+  const separator = raw.indexOf(":");
+  const kind = separator === -1 ? "" : raw.slice(0, separator);
+  const id = separator === -1 ? "" : raw.slice(separator + 1);
+
+  if (!isUuid(id) || (kind !== "account" && kind !== "card")) {
+    return undefined;
+  }
+
+  const table = kind === "account" ? "accounts" : "credit_cards";
+  const { data, error } = await supabase
+    .from(table)
+    .select("id")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return undefined;
+  }
+
+  return kind === "account"
+    ? { account_id: data.id, credit_card_id: null }
+    : { account_id: null, credit_card_id: data.id };
+}
+
 function refreshTransactionData() {
   revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard");
 }
 
@@ -131,9 +173,21 @@ export async function createTransaction(formData: FormData) {
     redirect("/dashboard/transactions?status=invalid");
   }
 
+  const source = await resolveTransactionSource({
+    value: formData.get("source"),
+    userId: user.id,
+    supabase,
+  });
+
+  if (source === undefined) {
+    redirect("/dashboard/transactions?status=invalid");
+  }
+
   const { error } = await supabase.from("transactions").insert({
     user_id: user.id,
     category_id: categoryId,
+    account_id: source.account_id,
+    credit_card_id: source.credit_card_id,
     title,
     description: description || null,
     amount,
@@ -179,11 +233,23 @@ export async function updateTransaction(formData: FormData) {
     redirect("/dashboard/transactions?status=invalid");
   }
 
+  const source = await resolveTransactionSource({
+    value: formData.get("source"),
+    userId: user.id,
+    supabase,
+  });
+
+  if (source === undefined) {
+    redirect("/dashboard/transactions?status=invalid");
+  }
+
   const { count, error } = await supabase
     .from("transactions")
     .update(
       {
         category_id: categoryId,
+        account_id: source.account_id,
+        credit_card_id: source.credit_card_id,
         title,
         description: description || null,
         amount,

@@ -160,7 +160,12 @@ function MobileBalanceCard({
   return (
     <Card className="sm:hidden">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Saldo do mês</CardTitle>
+        <CardTitle>
+          <span>Saldo do mês</span>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {monthLabel}
+          </span>
+        </CardTitle>
         <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted/20 text-primary">
           <Wallet className="size-4" />
         </div>

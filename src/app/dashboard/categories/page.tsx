@@ -34,7 +34,7 @@ export default async function CategoriesPage({
 
   const { data } = await supabase
     .from("categories")
-    .select("id, user_id, name, color, created_at, updated_at")
+    .select("id, user_id, name, color, type, created_at, updated_at")
     .eq("user_id", user.id)
     .order("name");
 

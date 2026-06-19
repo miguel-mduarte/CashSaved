@@ -8,6 +8,8 @@ export type Transaction = {
   id: string;
   user_id: string;
   category_id: string | null;
+  account_id: string | null;
+  credit_card_id: string | null;
   title: string;
   description: string | null;
   amount: number | string;
@@ -16,3 +18,20 @@ export type Transaction = {
   created_at: string;
   updated_at: string;
 };
+
+// Codifica o vínculo de uma transação para um único campo de formulário.
+// "account:<uuid>" | "card:<uuid>" | "none"
+export function encodeTransactionSource(transaction: {
+  account_id: string | null;
+  credit_card_id: string | null;
+}) {
+  if (transaction.account_id) {
+    return `account:${transaction.account_id}`;
+  }
+
+  if (transaction.credit_card_id) {
+    return `card:${transaction.credit_card_id}`;
+  }
+
+  return "none";
+}

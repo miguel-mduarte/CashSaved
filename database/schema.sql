@@ -30,6 +30,10 @@ create table categories (
   name text not null,
   color text,
 
+  type text not null default 'expense' check (
+    type in ('income', 'expense')
+  ),
+
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -45,6 +49,9 @@ create table transactions (
 
   category_id uuid references categories(id) on delete set null,
 
+  -- account_id / credit_card_id adicionados após a criação de accounts/credit_cards
+  -- (ver seção "TRANSACTIONS LINKAGE" abaixo).
+
   title text not null,
   description text,
 
@@ -58,6 +65,59 @@ create table transactions (
 
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+-- =========================================
+-- PLANNED EXPENSES
+-- =========================================
+
+create table planned_expenses (
+  id uuid primary key default gen_random_uuid(),
+
+  user_id uuid not null references profiles(id) on delete cascade,
+
+  title text not null,
+  description text,
+  amount numeric(12,2) not null check (amount > 0),
+  type text not null default 'expense' check (
+    type in ('income', 'expense')
+  ),
+  recurrence text not null default 'once' check (
+    recurrence in ('once', 'monthly')
+  ),
+  expected_date date not null,
+  recurrence_end_date date,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  check (
+    recurrence_end_date is null
+    or recurrence_end_date >= expected_date
+  )
+);
+
+create table planned_expense_overrides (
+  id uuid primary key default gen_random_uuid(),
+
+  user_id uuid not null references profiles(id) on delete cascade,
+  planned_expense_id uuid not null references planned_expenses(id) on delete cascade,
+
+  month date not null,
+  title text,
+  description text,
+  amount numeric(12,2) check (amount > 0),
+  expected_date date,
+  is_skipped boolean not null default false,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  unique (planned_expense_id, month),
+
+  check (
+    date_trunc('month', month)::date = month
+  )
 );
 
 -- =========================================
@@ -167,6 +227,93 @@ create index investment_transactions_portfolio_idx
 create index investment_transactions_asset_idx
   on investment_transactions(asset_id);
 
+create index planned_expenses_user_expected_date_idx
+  on planned_expenses(user_id, expected_date);
+
+create index planned_expenses_user_recurrence_idx
+  on planned_expenses(user_id, recurrence, expected_date);
+
+create index planned_expense_overrides_user_month_idx
+  on planned_expense_overrides(user_id, month);
+
+-- =========================================
+-- ACCOUNTS (contas bancárias)
+-- =========================================
+
+create table accounts (
+  id uuid primary key default gen_random_uuid(),
+
+  user_id uuid not null references profiles(id) on delete cascade,
+
+  name text not null,
+  bank text,
+
+  type text not null check (
+    type in ('checking', 'savings', 'cash', 'investment')
+  ),
+
+  initial_balance numeric(12,2) not null default 0,
+  color text,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- =========================================
+-- CREDIT CARDS (cartões de crédito)
+-- =========================================
+
+create table credit_cards (
+  id uuid primary key default gen_random_uuid(),
+
+  user_id uuid not null references profiles(id) on delete cascade,
+  account_id uuid not null references accounts(id) on delete cascade,
+
+  name text not null,
+  bank text,
+
+  brand text check (
+    brand in ('visa', 'mastercard', 'elo', 'amex', 'hipercard', 'other')
+  ),
+
+  credit_limit numeric(12,2) not null default 0 check (credit_limit >= 0),
+  used_amount numeric(12,2) not null default 0 check (used_amount >= 0),
+
+  closing_day smallint check (closing_day is null or (closing_day between 1 and 31)),
+  due_day smallint check (due_day is null or (due_day between 1 and 31)),
+
+  color text,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index accounts_user_idx
+  on accounts(user_id);
+
+create index credit_cards_user_idx
+  on credit_cards(user_id);
+
+create index credit_cards_account_idx
+  on credit_cards(account_id);
+
+-- =========================================
+-- TRANSACTIONS LINKAGE (conta ou cartão)
+-- =========================================
+
+-- Uma transação pode estar vinculada a uma conta OU a um cartão, nunca aos dois.
+alter table transactions
+  add column account_id uuid references accounts(id) on delete set null,
+  add column credit_card_id uuid references credit_cards(id) on delete set null,
+  add constraint transactions_single_source_check
+    check (account_id is null or credit_card_id is null);
+
+create index transactions_account_idx
+  on transactions(account_id);
+
+create index transactions_credit_card_idx
+  on transactions(credit_card_id);
+
 -- =========================================
 -- UPDATED_AT TRIGGER FUNCTION
 -- =========================================
@@ -198,6 +345,16 @@ before update on transactions
 for each row
 execute function update_updated_at_column();
 
+create trigger update_planned_expenses_updated_at
+before update on planned_expenses
+for each row
+execute function update_updated_at_column();
+
+create trigger update_planned_expense_overrides_updated_at
+before update on planned_expense_overrides
+for each row
+execute function update_updated_at_column();
+
 create trigger update_assets_updated_at
 before update on assets
 for each row
@@ -213,6 +370,16 @@ before update on investment_transactions
 for each row
 execute function update_updated_at_column();
 
+create trigger update_accounts_updated_at
+before update on accounts
+for each row
+execute function update_updated_at_column();
+
+create trigger update_credit_cards_updated_at
+before update on credit_cards
+for each row
+execute function update_updated_at_column();
+
 -- =========================================
 -- ROW LEVEL SECURITY
 -- =========================================
@@ -220,10 +387,14 @@ execute function update_updated_at_column();
 alter table profiles enable row level security;
 alter table categories enable row level security;
 alter table transactions enable row level security;
+alter table planned_expenses enable row level security;
+alter table planned_expense_overrides enable row level security;
 alter table assets enable row level security;
 alter table asset_prices enable row level security;
 alter table portfolios enable row level security;
 alter table investment_transactions enable row level security;
+alter table accounts enable row level security;
+alter table credit_cards enable row level security;
 
 -- =========================================
 -- PROFILES POLICIES
@@ -309,6 +480,85 @@ using (
 
 create policy "Users can delete own transactions"
 on transactions
+for delete
+using (
+  auth.uid() = user_id
+);
+
+-- =========================================
+-- PLANNED EXPENSES POLICIES
+-- =========================================
+
+create policy "Users can view own planned expenses"
+on planned_expenses
+for select
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can create own planned expenses"
+on planned_expenses
+for insert
+with check (
+  auth.uid() = user_id
+);
+
+create policy "Users can update own planned expenses"
+on planned_expenses
+for update
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can delete own planned expenses"
+on planned_expenses
+for delete
+using (
+  auth.uid() = user_id
+);
+
+-- =========================================
+-- PLANNED EXPENSE OVERRIDES POLICIES
+-- =========================================
+
+create policy "Users can view own planned expense overrides"
+on planned_expense_overrides
+for select
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can create own planned expense overrides"
+on planned_expense_overrides
+for insert
+with check (
+  auth.uid() = user_id
+  and exists (
+    select 1
+    from planned_expenses
+    where planned_expenses.id = planned_expense_id
+      and planned_expenses.user_id = auth.uid()
+  )
+);
+
+create policy "Users can update own planned expense overrides"
+on planned_expense_overrides
+for update
+using (
+  auth.uid() = user_id
+)
+with check (
+  auth.uid() = user_id
+  and exists (
+    select 1
+    from planned_expenses
+    where planned_expenses.id = planned_expense_id
+      and planned_expenses.user_id = auth.uid()
+  )
+);
+
+create policy "Users can delete own planned expense overrides"
+on planned_expense_overrides
 for delete
 using (
   auth.uid() = user_id
@@ -403,6 +653,70 @@ using (
 );
 
 -- =========================================
+-- ACCOUNTS POLICIES
+-- =========================================
+
+create policy "Users can view own accounts"
+on accounts
+for select
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can create own accounts"
+on accounts
+for insert
+with check (
+  auth.uid() = user_id
+);
+
+create policy "Users can update own accounts"
+on accounts
+for update
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can delete own accounts"
+on accounts
+for delete
+using (
+  auth.uid() = user_id
+);
+
+-- =========================================
+-- CREDIT CARDS POLICIES
+-- =========================================
+
+create policy "Users can view own credit cards"
+on credit_cards
+for select
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can create own credit cards"
+on credit_cards
+for insert
+with check (
+  auth.uid() = user_id
+);
+
+create policy "Users can update own credit cards"
+on credit_cards
+for update
+using (
+  auth.uid() = user_id
+);
+
+create policy "Users can delete own credit cards"
+on credit_cards
+for delete
+using (
+  auth.uid() = user_id
+);
+
+-- =========================================
 -- GRANTS
 -- =========================================
 
@@ -418,6 +732,14 @@ grant select, insert, update, delete
 on transactions
 to authenticated;
 
+grant select, insert, update, delete
+on planned_expenses
+to authenticated;
+
+grant select, insert, update, delete
+on planned_expense_overrides
+to authenticated;
+
 grant select, insert on assets to authenticated;
 grant select on asset_prices to authenticated;
 
@@ -427,4 +749,12 @@ to authenticated;
 
 grant select, insert, update, delete
 on investment_transactions
+to authenticated;
+
+grant select, insert, update, delete
+on accounts
+to authenticated;
+
+grant select, insert, update, delete
+on credit_cards
 to authenticated;

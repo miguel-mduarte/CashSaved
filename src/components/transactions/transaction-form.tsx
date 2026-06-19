@@ -1,6 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import { Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { createTransaction } from "@/actions/transactions";
 import { TransactionCategorySelect } from "@/components/transactions/transaction-category-select";
+import { TransactionSourceSelect } from "@/components/transactions/transaction-source-select";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -14,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
 
 function today() {
@@ -59,7 +64,20 @@ function TypeOption({
   );
 }
 
-export function TransactionForm({ categories }: { categories: Category[] }) {
+export function TransactionForm({
+  categories,
+  accounts,
+  cards,
+}: {
+  categories: Category[];
+  accounts: Account[];
+  cards: CreditCard[];
+}) {
+  const [type, setType] = useState<"income" | "expense">("income");
+  const visibleCategories = categories.filter(
+    (category) => category.type === type
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -70,7 +88,10 @@ export function TransactionForm({ categories }: { categories: Category[] }) {
           <FieldGroup className="gap-5">
             <RadioGroup
               name="type"
-              defaultValue="income"
+              value={type}
+              onValueChange={(value) =>
+                setType(value as "income" | "expense")
+              }
               className="grid gap-2 sm:grid-cols-2"
             >
               <TypeOption
@@ -89,7 +110,15 @@ export function TransactionForm({ categories }: { categories: Category[] }) {
 
             <Field>
               <FieldLabel>Categoria</FieldLabel>
-              <TransactionCategorySelect categories={categories} />
+              <TransactionCategorySelect
+                key={type}
+                categories={visibleCategories}
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel>Conta ou cartão</FieldLabel>
+              <TransactionSourceSelect accounts={accounts} cards={cards} />
             </Field>
 
             <Field>

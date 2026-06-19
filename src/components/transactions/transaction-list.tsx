@@ -9,19 +9,26 @@ import { DeleteTransactionButton } from "@/components/transactions/delete-transa
 import { EditTransactionDialog } from "@/components/transactions/edit-transaction-dialog";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
 import type { Transaction } from "@/types/transaction";
 
 export function TransactionList({
   transactions,
   categories,
+  accounts,
+  cards,
 }: {
   transactions: Transaction[];
   categories: Category[];
+  accounts: Account[];
+  cards: CreditCard[];
 }) {
   const categoryById = new Map(
     categories.map((category) => [category.id, category])
   );
+  const accountById = new Map(accounts.map((account) => [account.id, account]));
+  const cardById = new Map(cards.map((card) => [card.id, card]));
 
   return (
     <Card>
@@ -41,6 +48,11 @@ export function TransactionList({
               const category = transaction.category_id
                 ? categoryById.get(transaction.category_id)
                 : null;
+              const source = transaction.account_id
+                ? accountById.get(transaction.account_id)
+                : transaction.credit_card_id
+                  ? cardById.get(transaction.credit_card_id)
+                  : null;
 
               return (
                 <div
@@ -65,6 +77,18 @@ export function TransactionList({
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       <span>{formatDate(transaction.transaction_date)}</span>
                       <span>{category?.name ?? "Sem categoria"}</span>
+                      {source ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span
+                            className="size-2 rounded-full"
+                            style={{
+                              backgroundColor:
+                                source.color ?? "var(--muted-foreground)",
+                            }}
+                          />
+                          {source.name}
+                        </span>
+                      ) : null}
                       {transaction.description ? (
                         <span className="truncate">
                           {transaction.description}
@@ -86,6 +110,8 @@ export function TransactionList({
                     <EditTransactionDialog
                       transaction={transaction}
                       categories={categories}
+                      accounts={accounts}
+                      cards={cards}
                     />
                     <DeleteTransactionButton
                       id={transaction.id}
