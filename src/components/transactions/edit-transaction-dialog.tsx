@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { updateTransaction } from "@/actions/transactions";
 import { TransactionCategorySelect } from "@/components/transactions/transaction-category-select";
+import { TransactionSourceSelect } from "@/components/transactions/transaction-source-select";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -17,17 +18,25 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
-import type { Transaction } from "@/types/transaction";
+import {
+  encodeTransactionSource,
+  type Transaction,
+} from "@/types/transaction";
 
 type EditTransactionDialogProps = {
   transaction: Transaction;
   categories: Category[];
+  accounts: Account[];
+  cards: CreditCard[];
 };
 
 export function EditTransactionDialog({
   transaction,
   categories,
+  accounts,
+  cards,
 }: EditTransactionDialogProps) {
   return (
     <Dialog>
@@ -96,8 +105,19 @@ export function EditTransactionDialog({
             <Field>
               <FieldLabel>Categoria</FieldLabel>
               <TransactionCategorySelect
-                categories={categories}
+                categories={categories.filter(
+                  (category) => category.type === transaction.type
+                )}
                 defaultValue={transaction.category_id}
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel>Conta ou cartão</FieldLabel>
+              <TransactionSourceSelect
+                accounts={accounts}
+                cards={cards}
+                defaultValue={encodeTransactionSource(transaction)}
               />
             </Field>
 
