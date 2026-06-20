@@ -45,7 +45,11 @@ function parseOption(option: RecurrenceOption): {
   return { recurrence: "monthly", interval };
 }
 
-export function PlannedExpenseForm() {
+export function PlannedExpenseForm({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const [recurrenceOption, setRecurrenceOption] =
     useState<RecurrenceOption>("once");
   const [customInterval, setCustomInterval] = useState(2);
@@ -55,13 +59,8 @@ export function PlannedExpenseForm() {
   const isRecurring = recurrence !== "once";
   const effectiveInterval = isCustom ? customInterval : (interval ?? 1);
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Novo planejamento</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form action={createPlannedExpense}>
+  const formContent = (
+    <form action={createPlannedExpense}>
           <input type="hidden" name="recurrence" value={recurrence} />
           <input
             type="hidden"
@@ -181,7 +180,18 @@ export function PlannedExpenseForm() {
             </Button>
           </FieldGroup>
         </form>
-      </CardContent>
+  );
+
+  if (embedded) {
+    return formContent;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Novo planejamento</CardTitle>
+      </CardHeader>
+      <CardContent>{formContent}</CardContent>
     </Card>
   );
 }

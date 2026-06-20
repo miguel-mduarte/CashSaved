@@ -20,23 +20,20 @@ import {
 } from "@/components/ui/select";
 import { type Account, cardBrandLabels, cardBrands } from "@/types/account";
 
-export function CreditCardForm({ accounts }: { accounts: Account[] }) {
+export function CreditCardForm({
+  accounts,
+  embedded = false,
+}: {
+  accounts: Account[];
+  embedded?: boolean;
+}) {
   const disabled = accounts.length === 0;
 
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Novo cartão</CardTitle>
-        <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <CreditCardIcon className="size-4" />
-        </div>
-      </CardHeader>
-      <CardContent>
-        {disabled ? (
-          <div className="rounded-3xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-            Crie uma conta antes de cadastrar um cartão.
-          </div>
-        ) : (
+  const content = disabled ? (
+    <div className="rounded-3xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+      Crie uma conta antes de cadastrar um cartão.
+    </div>
+  ) : (
           <form action={createCreditCard}>
             <FieldGroup className="gap-5">
               <Field>
@@ -144,8 +141,21 @@ export function CreditCardForm({ accounts }: { accounts: Account[] }) {
               </Button>
             </FieldGroup>
           </form>
-        )}
-      </CardContent>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle>Novo cartão</CardTitle>
+        <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <CreditCardIcon className="size-4" />
+        </div>
+      </CardHeader>
+      <CardContent>{content}</CardContent>
     </Card>
   );
 }

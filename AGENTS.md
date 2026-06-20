@@ -347,10 +347,60 @@ Evitar features enterprise prematuras.
 - UI em `src/components/forecast/installment-simulator.tsx`: banner de recomendação, cards de cenário selecionáveis e detalhamento do impacto mês a mês (saldo acumulado antes → depois). Renderizada na `forecast-page.tsx` recebendo `months` e `startingBalance`
 - `DatePicker` (`src/components/ui/date-picker.tsx`) ganhou `name` opcional e callback `onChange` para uso fora de `<form>` (mantém retrocompatibilidade: ainda emite hidden input quando `name` é passado)
 
+**Melhor mês para comprar concluído (Forecast — Fase 6) — integrado ao simulador:**
+- Não é uma feature separada: o próprio simulador de parcelamento sugere adiar o início da compra quando nenhuma opção (à vista ou parcelada) na data escolhida é saudável
+- `compareInstallmentScenarios` agora expõe `hasSafeOption` (existe opção segura já na data?) e `betterStartMonth` (mês mais próximo à frente com uma opção segura, ou `null`)
+- **Segurança é relativa à linha de base, não absoluta**: `isSafeScenario` = `feasible` (saldo nunca negativo) **e** `worstRisk <= baselineWorstRisk` (a compra não agrava o risco além do que a previsão já tem sem ela). Isso é essencial porque `simulateInstallment` calcula `worstRisk` sobre os 12 meses incluindo os meses-base — exigir "saudável absoluto" nunca dispararia a sugestão quando a previsão já tem algum mês em atenção/risco
+- Helper interno `findBetterStartMonth` em `src/lib/installment-simulator.ts`: caminha os meses do horizonte estritamente após a data escolhida e retorna o primeiro em que alguma opção é segura (escolhe a de menos parcelas via `fewestInstallments`)
+- Tipo `BetterStartMonth` em `src/types/installment.ts` (mês + melhor cenário começando nele)
+- UI em `src/components/forecast/installment-simulator.tsx`: banner extra com a sugestão e botão "Usar esse mês" que ajusta a data da compra (o `DatePicker` é remontado via `key={purchaseDate}` por ser não-controlado)
+- Estilos de risco extraídos para `src/components/forecast/risk-styles.ts` (`riskBadgeClass`/`riskTextClass`)
+
+**Navegação mobile-first (estilo banco digital) concluída:**
+- Arquitetura de informação em 2 níveis: navegação **primária** (`primaryNavItems`) e destinos **aninhados** (`secondaryNavItems`) em `src/components/dashboard/nav-items.ts`
+- Primária (máx. 5): Início, Transações, Previsão, Investir, **Mais**. Aninhados (no hub "Mais"): Contas, Categorias, Importar
+- **Bottom tab bar** no mobile (`src/components/dashboard/bottom-nav.tsx`, `fixed bottom`, `md:hidden`) substituiu o menu hambúrguer; `mobile-sidebar.tsx` foi removido. Header mobile agora exibe a marca
+- **Sidebar desktop** (`sidebar-nav.tsx`) lista os primários (sem "Mais") + seção "Mais" com os aninhados
+- Hub **`/dashboard/more`** (`src/app/dashboard/more/page.tsx`): lista Contas, Categorias, Importar + Configurações/Ajuda em cards de link (mobile)
+- Active state centralizado em `isNavItemActive(pathname, item)`; itens com `matchPrefixes` (ex.: "Mais") ativam em rotas aninhadas
+- `DashboardShell` renderiza `<BottomNav />` e dá `pb-24` no `<main>` (mobile) para não sobrepor o conteúdo
+
+**Home (dashboard) redesenhada para mobile:**
+- `financial-overview.tsx` recomposto: removidos os 3 cards grandes e o `MobileBalanceCard`
+- **`BalanceHero`** (`balance-hero.tsx`, client): saldo em destaque, navegação de mês inline, receitas/despesas compactos e toggle de olho que oculta valores (persistido em `localStorage` `cs:hide-balance`)
+- **`QuickActions`** (`quick-actions.tsx`): atalhos em carrossel horizontal (Lançar, Importar, Previsão, Investir, Contas, Categorias)
+- Seções **colapsáveis** via `CollapsibleSection` (`src/components/ui/collapsible-section.tsx`, `<details>` nativo, zero JS): "Top categorias" (fechada) e "Transações recentes" (aberta)
+
+**Aba Transações reorganizada (ações aninhadas):**
+- Action bar no topo: **Nova transação** (Dialog), **Importar** e **Categorias** (links)
+- `NewTransactionDialog` (`new-transaction-dialog.tsx`) abre o `TransactionForm` num Dialog (lista vira full-width); aceita prop `trigger` para gatilho custom (ex.: chip "Lançar" da Home). `TransactionForm` ganhou prop `embedded` que omite o Card externo
+- **Filtro como ícone**: `TransactionFilterButton` (Popover com `Filter`) fica no `CardAction` do header da lista; ponto colorido indica filtro ativo. O card da lista foi renomeado para "Todas as transações". `TransactionFilters` é um form sem Card
+- Home: o atalho **"Lançar"** abre o `NewTransactionDialog` direto (Home busca `formCategories`/`accounts`/`cards`); `QuickActions` virou **grade** (`grid-cols-3 sm:grid-cols-6`) em vez de rolagem horizontal
+
+**Demais telas repaginadas (mesmo padrão mobile-first):**
+- Padrão único: header enxuto com **action bar** (`FormDialog`), resumo compacto e **listas full-width** (sem mais grid `form + lista`)
+- `FormDialog` genérico (`src/components/ui/form-dialog.tsx`): abre um form `embedded` em Dialog. Todos os forms de domínio ganharam prop `embedded` (`AccountForm`, `CreditCardForm`, `CategoryForm`, `PortfolioForm`, `OperationForm`, `PlannedExpenseForm`, além de `TransactionForm`)
+- **Contas**: "Nova conta" + "Novo cartão" (desabilitado sem conta) na action bar; `AccountsSummary` compactado de 4 cards grandes para um card com grade de stats
+- **Investimentos**: "Nova operação" + "Nova carteira" na action bar; 3 metric cards viraram um card de stats compacto
+- **Forecast**: "Novo planejamento" na action bar; simulador de parcelamento e tabela de 12 meses agora em `CollapsibleSection` (fechados); `InstallmentSimulator` e `ForecastSummary` ganharam `embedded`
+- **Importação**: já era fluxo de etapa única (upload → revisão), mantida; só alinhado o espaçamento
+- **Ajuda**: FAQ virou acordeões (`CollapsibleSection`); **Configurações** segue placeholder "Em desenvolvimento"
+
+**Ações de linha via menu "três pontos":**
+- `RowActions` (`src/components/ui/row-actions.tsx`): substitui os botões soltos de editar/excluir por um kebab (`MoreVertical`) com "Editar" (abre Dialog) e "Excluir" (abre AlertDialog). A exclusão é construída internamente (recebe `deleteAction` + `deleteId`); a edição recebe o `<form>` em `editForm`
+- Fechamento do Dialog de edição via `key={entity.updated_at}` no `RowActions`: ao concluir, a Server Action revalida, `updated_at` muda e o componente remonta fechado; se a validação falhar, `updated_at` não muda e o form continua aberto (sem race de unmount)
+- Aplicado em `transaction-list`, `category-list`, `account-list`, `credit-card-list`, `planned-expenses-list`. Os forms de edição viraram componentes "form puro" (sem Dialog/Trigger): ex. `EditTransactionForm` (`edit-transaction-form.tsx`) — `edit-transaction-dialog.tsx` e `delete-transaction-button.tsx` foram removidos
+
+**Previsão (forecast) ajustada para mobile:**
+- **Simulador de parcelamento** virou rota própria `/dashboard/simulator` (`src/app/dashboard/simulator/page.tsx`, recalcula o forecast via `buildForecast`); aparece no hub "Mais" (`secondaryNavItems`, ícone `Calculator`) e por um botão "Simulador" na previsão. Saiu do corpo da previsão
+- **Timeline** (`forecast-timeline.tsx`) reescrita: mês + valor em uma linha e a barra full-width embaixo (antes era label de largura fixa + barra + valor em colunas, que apertava e quebrava no mobile com espaçamento irregular)
+- **Forecast de 12 meses** virou **calendário** (`forecast-summary.tsx`): grade de células `MonthCell` (nome do mês + cor de risco + saldo acumulado); o detalhe completo do mês abre em Dialog ao tocar (`MonthDetail`). Não é mais lista vertical
+- Atalhos da Home (`quick-actions.tsx`) voltaram para **barra horizontal rolável** (não grade)
+
 **Próximas etapas (MVP produto):**
 1. Aplicar no Supabase as migrações ainda não aplicadas: `20260620_forecast_yearly.sql`, `20260620_planned_expense_interval.sql` e `20260619_avatars_storage.sql`
-2. Forecast — Fase 6: Melhor mês para comprar (análise temporal comparando comprometimento por mês)
-3. Forecast — Fase 8: Memória financeira (detectar gastos anuais recorrentes no histórico e sugerir `planned_expenses`)
+2. Forecast — Fase 8: Memória financeira (detectar gastos anuais recorrentes no histórico e sugerir `planned_expenses`)
+3. Importação — Fase 6: Detecção automática de recorrências (transformar repetições em assinaturas/planejamentos)
 4. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
 5. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
 6. Open Finance
@@ -396,7 +446,15 @@ src/
 - **Tema:** alternar via `setTheme`/`useTheme` (`src/components/theme/use-theme.ts`); nunca fixar a classe `dark` no `<html>`
 - **Botão de ícone:** usar `<Button variant="ghost" size="icon-sm">` com ícone do `lucide-react`
 - **Primitivas shadcn:** usar componentes de `src/components/ui/` para controles de UI (Button, Input, Select, Textarea, Card etc.); criar a primitive shadcn correspondente antes de usar HTML puro em feature components
-- **Active nav state:** comparar `pathname === href` OU `pathname.startsWith(href)` (exceto para `/dashboard` raiz, que exige match exato)
+- **Active nav state:** usar `isNavItemActive(pathname, item)` de `nav-items.ts` (match exato para `/dashboard` raiz, `startsWith` para o resto, `matchPrefixes` para hubs). Não duplicar a lógica de comparação
+- **Navegação:** primária em `primaryNavItems` (bottom tab bar no mobile / topo da sidebar), máx. 5; destinos aninhados em `secondaryNavItems` (hub `/dashboard/more` no mobile, seção "Mais" na sidebar). Novos destinos secundários entram em `secondaryNavItems`, não no topo
+- **Seções "fechadas":** usar `CollapsibleSection` (`src/components/ui/collapsible-section.tsx`, `<details>` nativo) para colapsar blocos pesados; manter conteúdo embutível (sem `Card` próprio) ao colocá-lo dentro
+- **Ocultar valores:** o toggle de olho do `BalanceHero` persiste em `localStorage` (`cs:hide-balance`); reusar o padrão em vez de criar novo estado
+- **Formulários on-demand:** abrir formulários longos em Dialog via `FormDialog` (`src/components/ui/form-dialog.tsx`), mantendo a listagem como foco. Cada form de domínio expõe prop `embedded` (omite o Card externo) para ser usado dentro do Dialog; o gatilho vai no `trigger`. Server Actions que redirecionam fecham o Dialog naturalmente
+- **Páginas de listagem:** padrão é header + action bar (`FormDialog`/links) + resumo compacto + lista full-width — evitar grid `form + lista` que empurra a lista para baixo no mobile
+- **Filtros de listagem (UI):** preferir ícone `Filter` em `CardAction` abrindo Popover (ex.: `TransactionFilterButton`), com indicador de filtro ativo; a navegação continua por URL/search params
+- **Ações de linha (editar/excluir):** usar `RowActions` (`src/components/ui/row-actions.tsx`) — menu "três pontos", nunca botões soltos de lápis/lixeira. Passar `key={entity.updated_at}` para o Dialog de edição fechar após sucesso; o form de edição é um componente "form puro" (sem Dialog próprio), e a exclusão recebe `deleteAction` + `deleteId`
+- **Detalhe sob demanda:** para visões com muitos itens (ex.: forecast de 12 meses), preferir um resumo compacto/calendário com detalhe em Dialog ao tocar, em vez de listas verticais longas
 - **Server action em DropdownMenuItem:** chamar via `onSelect` com `event.preventDefault()` (Radix bloqueia `<form action>` dentro do Item)
 - **Cores semânticas:** `--success` (verde) e `--destructive` (vermelho) disponíveis como `bg-success`, `text-success`, `border-success`, etc.
 - **Schema Supabase:** manter `database/schema.sql` como fonte central para tabelas, constraints, triggers, RLS e grants

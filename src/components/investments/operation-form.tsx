@@ -34,25 +34,22 @@ const assetTypeLabels: Record<(typeof ASSET_TYPES)[number], string> = {
   other: "Outro",
 };
 
-export function OperationForm({ portfolios }: { portfolios: Portfolio[] }) {
+export function OperationForm({
+  portfolios,
+  embedded = false,
+}: {
+  portfolios: Portfolio[];
+  embedded?: boolean;
+}) {
   const [type, setType] = useState("buy");
   const isDividend = type === "dividend";
   const disabled = portfolios.length === 0;
 
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Nova operação</CardTitle>
-        <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <ArrowLeftRight className="size-4" />
-        </div>
-      </CardHeader>
-      <CardContent>
-        {disabled ? (
-          <div className="rounded-3xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-            Crie uma carteira antes de registrar operações.
-          </div>
-        ) : (
+  const content = disabled ? (
+    <div className="rounded-3xl border border-dashed border-border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+      Crie uma carteira antes de registrar operações.
+    </div>
+  ) : (
           <form action={createInvestmentOperation}>
             <FieldGroup className="gap-5">
               <div className="grid gap-5 sm:grid-cols-2">
@@ -204,8 +201,21 @@ export function OperationForm({ portfolios }: { portfolios: Portfolio[] }) {
               </Button>
             </FieldGroup>
           </form>
-        )}
-      </CardContent>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle>Nova operação</CardTitle>
+        <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <ArrowLeftRight className="size-4" />
+        </div>
+      </CardHeader>
+      <CardContent>{content}</CardContent>
     </Card>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import {
-  AlertTriangle,
+  ChevronDown,
   Pencil,
   Repeat2,
   RotateCcw,
   TrendingDown,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
 import {
   deletePlannedExpenseOverride,
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -222,151 +223,206 @@ function PlannedItemRow({ item }: { item: ForecastPlannedItem }) {
   );
 }
 
+const riskDotColor: Record<ForecastMonth["risk"], string> = {
+  healthy: "bg-success",
+  attention: "bg-yellow-500",
+  risk: "bg-orange-500",
+  critical: "bg-destructive",
+};
+
+function MonthDetail({ month }: { month: ForecastMonth }) {
+  const styles = riskStyles(month.risk);
+
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <TrendingUp className="size-3 text-success" />
+            Receitas
+          </div>
+          <div className="mt-1 font-semibold text-success">
+            {formatCurrency(month.income)}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {formatCurrency(month.transactionIncome)} registradas +{" "}
+            {formatCurrency(month.plannedIncome)} previstas
+          </div>
+        </div>
+        <div>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <TrendingDown className="size-3 text-destructive" />
+            Despesas
+          </div>
+          <div className="mt-1 font-semibold text-destructive">
+            {formatCurrency(month.expenses)}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {formatCurrency(month.transactionExpenses)} registradas +{" "}
+            {formatCurrency(month.plannedExpenses)} planejadas
+          </div>
+        </div>
+      </div>
+
+      {month.plannedItems.length > 0 ? (
+        <div className="space-y-2">
+          {month.plannedItems.map((item) => (
+            <PlannedItemRow key={item.id} item={item} />
+          ))}
+        </div>
+      ) : null}
+
+      <div className="border-t pt-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <div className="text-xs text-muted-foreground">Saldo do mês</div>
+            <div className={cn("mt-1 text-xl font-semibold", styles.amount)}>
+              {formatCurrency(month.projectedBalance)}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-muted-foreground">Saldo acumulado</div>
+            <div
+              className={cn(
+                "mt-1 text-xl font-semibold",
+                month.cumulativeBalance >= 0
+                  ? "text-foreground"
+                  : "text-destructive"
+              )}
+            >
+              {formatCurrency(month.cumulativeBalance)}
+            </div>
+          </div>
+        </div>
+        {month.commitment !== null ? (
+          <div className="mt-3">
+            <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+              <span>Comprometimento da renda</span>
+              <span className={cn("font-medium", styles.badge.split(" ")[1])}>
+                {Math.round(month.commitment * 100)}%
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all",
+                  month.risk === "critical"
+                    ? "bg-destructive"
+                    : month.risk === "risk"
+                      ? "bg-orange-500"
+                      : month.risk === "attention"
+                        ? "bg-yellow-500"
+                        : "bg-success"
+                )}
+                style={{
+                  width: `${Math.min(100, Math.round(month.commitment * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// Célula do calendário: nome do mês + situação resumida (cor + saldo). Abre o
+// detalhe completo do mês ao tocar.
+function MonthCell({ month }: { month: ForecastMonth }) {
+  const styles = riskStyles(month.risk);
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "flex flex-col gap-1.5 rounded-2xl border bg-card p-3 text-left transition-colors hover:bg-muted/40",
+            styles.card
+          )}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate text-xs font-medium capitalize">
+              {month.label}
+            </span>
+            <span
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                riskDotColor[month.risk]
+              )}
+            />
+          </div>
+          <span
+            className={cn(
+              "text-sm font-semibold tabular-nums",
+              month.cumulativeBalance >= 0
+                ? "text-foreground"
+                : "text-destructive"
+            )}
+          >
+            {formatCurrency(month.cumulativeBalance)}
+          </span>
+          <span
+            className={cn(
+              "text-[10px] font-medium",
+              styles.badge.split(" ")[1]
+            )}
+          >
+            {styles.label}
+          </span>
+        </button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="capitalize">{month.label}</DialogTitle>
+          <DialogDescription>
+            {month.startDate} ate {month.endDate}
+          </DialogDescription>
+        </DialogHeader>
+        <MonthDetail month={month} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const FORECAST_COLLAPSED_COUNT = 4;
+
 export function ForecastSummary({ months }: { months: ForecastMonth[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const visibleMonths = expanded
+    ? months
+    : months.slice(0, FORECAST_COLLAPSED_COUNT);
+  const hiddenCount = months.length - FORECAST_COLLAPSED_COUNT;
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Forecast dos proximos 12 meses</CardTitle>
+        <CardTitle>Forecast dos próximos 12 meses</CardTitle>
+        <CardDescription>Toque em um mês para ver os detalhes.</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {months.map((month) => {
-            const styles = riskStyles(month.risk);
-
-            return (
-              <div
-                key={month.key}
-                className={cn(
-                  "rounded-3xl border bg-card p-4 text-sm",
-                  styles.card
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="font-semibold capitalize">
-                      {month.label}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {month.startDate} ate {month.endDate}
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-3xl px-2.5 py-1 text-xs font-medium",
-                      styles.badge
-                    )}
-                  >
-                    {styles.healthy ? (
-                      <Wallet className="size-3" />
-                    ) : (
-                      <AlertTriangle className="size-3" />
-                    )}
-                    {styles.label}
-                  </div>
-                </div>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <TrendingUp className="size-3 text-success" />
-                      Receitas
-                    </div>
-                    <div className="mt-1 font-semibold text-success">
-                      {formatCurrency(month.income)}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {formatCurrency(month.transactionIncome)} registradas +{" "}
-                      {formatCurrency(month.plannedIncome)} previstas
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <TrendingDown className="size-3 text-destructive" />
-                      Despesas
-                    </div>
-                    <div className="mt-1 font-semibold text-destructive">
-                      {formatCurrency(month.expenses)}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {formatCurrency(month.transactionExpenses)} registradas +{" "}
-                      {formatCurrency(month.plannedExpenses)} planejadas
-                    </div>
-                  </div>
-                </div>
-
-                {month.plannedItems.length > 0 ? (
-                  <div className="mt-4 space-y-2">
-                    {month.plannedItems.map((item) => (
-                      <PlannedItemRow key={item.id} item={item} />
-                    ))}
-                  </div>
-                ) : null}
-
-                <div className="mt-4 border-t pt-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <div className="text-xs text-muted-foreground">
-                        Saldo do mês
-                      </div>
-                      <div
-                        className={cn(
-                          "mt-1 text-xl font-semibold",
-                          styles.amount
-                        )}
-                      >
-                        {formatCurrency(month.projectedBalance)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">
-                        Saldo acumulado
-                      </div>
-                      <div
-                        className={cn(
-                          "mt-1 text-xl font-semibold",
-                          month.cumulativeBalance >= 0
-                            ? "text-foreground"
-                            : "text-destructive"
-                        )}
-                      >
-                        {formatCurrency(month.cumulativeBalance)}
-                      </div>
-                    </div>
-                  </div>
-                  {month.commitment !== null ? (
-                    <div className="mt-3">
-                      <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>Comprometimento da renda</span>
-                        <span
-                          className={cn("font-medium", styles.badge.split(" ")[1])}
-                        >
-                          {Math.round(month.commitment * 100)}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={cn(
-                            "h-full rounded-full transition-all",
-                            month.risk === "critical"
-                              ? "bg-destructive"
-                              : month.risk === "risk"
-                                ? "bg-orange-500"
-                                : month.risk === "attention"
-                                  ? "bg-yellow-500"
-                                  : "bg-success"
-                          )}
-                          style={{
-                            width: `${Math.min(100, Math.round(month.commitment * 100))}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {visibleMonths.map((month) => (
+            <MonthCell key={month.key} month={month} />
+          ))}
         </div>
+        {hiddenCount > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-3 w-full"
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? "Ver menos" : `Ver mais ${hiddenCount} meses`}
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform",
+                expanded && "rotate-180"
+              )}
+            />
+          </Button>
+        ) : null}
       </CardContent>
     </Card>
   );

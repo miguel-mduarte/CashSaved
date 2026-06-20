@@ -1,4 +1,4 @@
-import { LifeBuoy, Mail, MessageCircleQuestion } from "lucide-react";
+import { LifeBuoy, Mail } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 
 const SUPPORT_EMAIL = "suporte@cashsaved.app";
 
@@ -13,7 +14,7 @@ const faqs = [
   {
     question: "Como importo meus extratos?",
     answer:
-      "Acesse Importar no menu lateral e envie um arquivo OFX, CSV (Nubank, Inter, PicPay) ou PDF do Mercado Pago. Você revisa as transações e as categorias antes de confirmar.",
+      "Acesse Importar (em Mais) e envie um arquivo OFX, CSV (Nubank, Inter, PicPay) ou PDF do Mercado Pago. Você revisa as transações e as categorias antes de confirmar.",
   },
   {
     question: "Como funciona a previsão financeira?",
@@ -62,22 +63,16 @@ export default function HelpPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircleQuestion className="size-4 text-primary" />
-            Perguntas frequentes
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          {faqs.map((faq) => (
-            <div key={faq.question} className="flex flex-col gap-1">
-              <p className="text-sm font-medium">{faq.question}</p>
-              <p className="text-sm text-muted-foreground">{faq.answer}</p>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-3">
+        <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Perguntas frequentes
+        </h2>
+        {faqs.map((faq) => (
+          <CollapsibleSection key={faq.question} title={faq.question}>
+            <p className="text-sm text-muted-foreground">{faq.answer}</p>
+          </CollapsibleSection>
+        ))}
+      </div>
     </div>
   );
 }

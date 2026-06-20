@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
+import { Plus } from "lucide-react";
 import { CategoryForm } from "@/components/categories/category-form";
 import { CategoryList } from "@/components/categories/category-list";
+import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { createClient } from "@/lib/supabase/server";
 import type { Category } from "@/types/category";
 
@@ -44,24 +48,31 @@ export default async function CategoriesPage({
     : undefined;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Categorias</h1>
-        <p className="text-sm text-muted-foreground">
-          Organize suas transações e acompanhe onde seu dinheiro é usado.
-        </p>
-      </div>
-
-      {statusMessage ? (
-        <div className="rounded-3xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          {statusMessage}
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Categorias</h1>
+          <p className="text-sm text-muted-foreground">
+            Organize suas transações e acompanhe onde seu dinheiro é usado.
+          </p>
         </div>
-      ) : null}
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <CategoryForm />
-        <CategoryList categories={categories} />
+        <FormDialog
+          title="Nova categoria"
+          description="Crie uma categoria para classificar receitas ou despesas."
+          trigger={
+            <Button>
+              <Plus className="size-4" />
+              Nova categoria
+            </Button>
+          }
+        >
+          <CategoryForm embedded />
+        </FormDialog>
       </div>
+
+      <StatusBanner message={statusMessage} />
+
+      <CategoryList categories={categories} />
     </div>
   );
 }

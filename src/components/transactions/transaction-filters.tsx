@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Filter, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
@@ -23,13 +22,11 @@ export function TransactionFilters({ type, from, to }: TransactionFiltersProps) 
   const resetKey = `${type}-${from}-${to}`;
 
   return (
-    <Card size="sm">
-      <CardContent>
-        <form
-          key={resetKey}
-          method="get"
-          className="grid gap-4 md:grid-cols-[minmax(160px,1fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto_auto]"
-        >
+    <form
+      key={resetKey}
+      method="get"
+      className="grid gap-4 md:grid-cols-[minmax(160px,1fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto_auto]"
+    >
           <Field>
             <FieldLabel htmlFor="type">Tipo</FieldLabel>
             <Select name="type" defaultValue={type}>
@@ -71,16 +68,14 @@ export function TransactionFilters({ type, from, to }: TransactionFiltersProps) 
             </Button>
           </div>
 
-          <div className="flex items-end">
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard/transactions" replace>
-                <RotateCcw className="size-4" />
-                Limpar
-              </Link>
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+      <div className="flex items-end">
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/dashboard/transactions" replace>
+            <RotateCcw className="size-4" />
+            Limpar
+          </Link>
+        </Button>
+      </div>
+    </form>
   );
 }

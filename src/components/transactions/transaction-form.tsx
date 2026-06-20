@@ -69,23 +69,21 @@ export function TransactionForm({
   categories,
   accounts,
   cards,
+  embedded = false,
 }: {
   categories: Category[];
   accounts: Account[];
   cards: CreditCard[];
+  // `embedded` omite o Card externo para uso dentro de um Dialog/Sheet.
+  embedded?: boolean;
 }) {
   const [type, setType] = useState<"income" | "expense">("income");
   const visibleCategories = categories.filter(
     (category) => category.type === type
   );
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nova transação</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form action={createTransaction}>
+  const formContent = (
+    <form action={createTransaction}>
           <FieldGroup className="gap-5">
             <RadioGroup
               name="type"
@@ -164,7 +162,18 @@ export function TransactionForm({
             </Button>
           </FieldGroup>
         </form>
-      </CardContent>
+  );
+
+  if (embedded) {
+    return formContent;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Nova transação</CardTitle>
+      </CardHeader>
+      <CardContent>{formContent}</CardContent>
     </Card>
   );
 }

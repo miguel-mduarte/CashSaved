@@ -42,10 +42,26 @@ export type InstallmentScenario = {
   installmentsBeyondHorizon: number;
 };
 
+// Sugestão de adiar o início da compra quando a data escolhida não tem opção
+// saudável: o mês mais próximo (à frente) em que existe uma, com a melhor opção.
+export type BetterStartMonth = {
+  monthKey: string;
+  label: string;
+  // Posição no horizonte (0 = mês atual).
+  monthIndex: number;
+  // Melhor opção (à vista ou parcelada) começando neste mês.
+  recommended: InstallmentScenario;
+};
+
 export type InstallmentComparison = {
   scenarios: InstallmentScenario[];
   recommended: InstallmentScenario;
   reason: string;
   // Pior risco da linha de base (sem a compra), para contextualizar.
   baselineWorstRisk: ForecastRisk;
+  // Existe ao menos uma opção segura (não piora a previsão) já na data escolhida?
+  hasSafeOption: boolean;
+  // Mês mais próximo à frente com uma opção segura; null se a data já tem uma
+  // (ou se nenhum mês do horizonte tem).
+  betterStartMonth: BetterStartMonth | null;
 };

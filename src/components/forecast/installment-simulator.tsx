@@ -2,12 +2,15 @@
 
 import {
   ArrowRight,
+  CalendarClock,
   CheckCircle2,
   PiggyBank,
   ShoppingCart,
   Sparkles,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { riskBadgeClass, riskTextClass } from "@/components/forecast/risk-styles";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -22,23 +25,9 @@ import { toDateValue } from "@/lib/financial-metrics";
 import { formatCurrency } from "@/lib/formatters";
 import { compareInstallmentScenarios } from "@/lib/installment-simulator";
 import { cn } from "@/lib/utils";
-import type { ForecastMonth, ForecastRisk } from "@/types/forecast";
+import type { ForecastMonth } from "@/types/forecast";
 import { forecastRiskLabels } from "@/types/forecast";
-import type { InstallmentScenario } from "@/types/installment";
-
-const riskBadge: Record<ForecastRisk, string> = {
-  healthy: "bg-success/10 text-success",
-  attention: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
-  risk: "bg-orange-500/10 text-orange-600",
-  critical: "bg-destructive/10 text-destructive",
-};
-
-const riskText: Record<ForecastRisk, string> = {
-  healthy: "text-success",
-  attention: "text-yellow-600 dark:text-yellow-400",
-  risk: "text-orange-500",
-  critical: "text-destructive",
-};
+import type { BetterStartMonth, InstallmentScenario } from "@/types/installment";
 
 function isValidDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -46,6 +35,18 @@ function isValidDate(value: string) {
 
 function installmentLabel(installments: number) {
   return installments === 1 ? "À vista" : `${installments}x`;
+}
+
+function betterStartMonthMessage(better: BetterStartMonth) {
+  const { recommended, label } = better;
+
+  if (recommended.installments === 1) {
+    return `Começando em ${label}, você consegue pagar à vista sem comprometer sua previsão.`;
+  }
+
+  return `Começando em ${label}, você consegue pagar em ${recommended.installments}x de ${formatCurrency(
+    recommended.installmentAmount
+  )} sem comprometer sua previsão.`;
 }
 
 function ScenarioCard({
@@ -96,7 +97,7 @@ function ScenarioCard({
         <span
           className={cn(
             "inline-flex items-center rounded-3xl px-2 py-0.5 font-medium",
-            riskBadge[scenario.worstRisk]
+            riskBadgeClass[scenario.worstRisk]
           )}
         >
           {forecastRiskLabels[scenario.worstRisk]}
@@ -213,7 +214,7 @@ function ScenarioImpact({
               <span>Acumulado</span>
               <span>{formatCurrency(month.baselineCumulativeBalance)}</span>
               <ArrowRight className="size-3" />
-              <span className={cn("font-semibold", riskText[month.risk])}>
+              <span className={cn("font-semibold", riskTextClass[month.risk])}>
                 {formatCurrency(month.cumulativeBalance)}
               </span>
             </div>
@@ -231,9 +232,11 @@ function ScenarioImpact({
 export function InstallmentSimulator({
   months,
   startingBalance,
+  embedded = false,
 }: {
   months: ForecastMonth[];
   startingBalance: number;
+  embedded?: boolean;
 }) {
   const [productName, setProductName] = useState("");
   const [amount, setAmount] = useState(0);
@@ -279,20 +282,18 @@ export function InstallmentSimulator({
       ) ?? comparison.recommended)
     : null;
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShoppingCart className="size-5" />
-          Simulador de parcelamento
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Descubra se você pode comprar algo e qual o melhor número de parcelas
-          sem comprometer seu saldo dos próximos meses.
-        </p>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-6 xl:grid-cols-[minmax(280px,360px)_1fr]">
+  const betterStart = comparison?.betterStartMonth ?? null;
+
+  const description = (
+    <p className="text-sm text-muted-foreground">
+      Descubra se você pode comprar algo e qual o melhor número de parcelas sem
+      comprometer seu saldo. Se a data escolhida não for boa, sugerimos o melhor
+      mês para começar.
+    </p>
+  );
+
+  const body = (
+    <div className="grid gap-6 xl:grid-cols-[minmax(280px,360px)_1fr]">
           <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="installment-product">Produto</FieldLabel>
@@ -319,6 +320,7 @@ export function InstallmentSimulator({
                   Data da compra
                 </FieldLabel>
                 <DatePicker
+                  key={purchaseDate}
                   id="installment-date"
                   defaultValue={purchaseDate}
                   onChange={setPurchaseDate}
@@ -365,6 +367,26 @@ export function InstallmentSimulator({
                   <span>{comparison.reason}</span>
                 </div>
 
+                {!comparison.hasSafeOption && betterStart ? (
+                  <div className="flex flex-col gap-2 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <span className="flex items-start gap-2 text-foreground">
+                      <CalendarClock className="mt-0.5 size-4 shrink-0 text-primary" />
+                      <span>{betterStartMonthMessage(betterStart)}</span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() =>
+                        setPurchaseDate(`${betterStart.monthKey}-01`)
+                      }
+                    >
+                      Usar esse mês
+                    </Button>
+                  </div>
+                ) : null}
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   {comparison.scenarios.map((scenario) => (
                     <ScenarioCard
@@ -398,8 +420,28 @@ export function InstallmentSimulator({
               </div>
             )}
           </div>
-        </div>
-      </CardContent>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-4">
+        {description}
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ShoppingCart className="size-5" />
+          Simulador de parcelamento
+        </CardTitle>
+        {description}
+      </CardHeader>
+      <CardContent>{body}</CardContent>
     </Card>
   );
 }

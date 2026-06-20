@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { InvestmentOverview } from "@/components/investments/investment-overview";
 import { OperationForm } from "@/components/investments/operation-form";
 import { PortfolioForm } from "@/components/investments/portfolio-form";
+import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { calculateInvestmentMetrics } from "@/lib/investment-metrics";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -75,21 +79,45 @@ export default async function InvestmentsPage({
     : undefined;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Investimentos
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Acompanhe carteiras, operações e posições atuais.
-        </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Investimentos
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Acompanhe carteiras, operações e posições atuais.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FormDialog
+            title="Nova operação"
+            description="Registre uma compra, venda ou dividendo."
+            trigger={
+              <Button disabled={portfolios.length === 0}>
+                <ArrowLeftRight className="size-4" />
+                Nova operação
+              </Button>
+            }
+          >
+            <OperationForm portfolios={portfolios} embedded />
+          </FormDialog>
+          <FormDialog
+            title="Nova carteira"
+            description="Crie uma carteira para agrupar suas operações."
+            trigger={
+              <Button variant="outline">
+                <Plus className="size-4" />
+                Nova carteira
+              </Button>
+            }
+          >
+            <PortfolioForm embedded />
+          </FormDialog>
+        </div>
       </div>
 
-      {statusMessage ? (
-        <div className="rounded-3xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          {statusMessage}
-        </div>
-      ) : null}
+      <StatusBanner message={statusMessage} />
 
       <InvestmentOverview
         metrics={metrics}
@@ -97,11 +125,6 @@ export default async function InvestmentsPage({
         assets={assets}
         recentOperations={transactions.slice(0, 5)}
       />
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <PortfolioForm />
-        <OperationForm portfolios={portfolios} />
-      </div>
     </div>
   );
 }

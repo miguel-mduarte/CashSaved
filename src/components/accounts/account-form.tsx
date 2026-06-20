@@ -20,17 +20,9 @@ import {
 } from "@/components/ui/select";
 import { accountTypeLabels, accountTypes } from "@/types/account";
 
-export function AccountForm() {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Nova conta</CardTitle>
-        <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Wallet className="size-4" />
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form action={createAccount}>
+export function AccountForm({ embedded = false }: { embedded?: boolean }) {
+  const formContent = (
+    <form action={createAccount}>
           <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="account-name">Nome</FieldLabel>
@@ -91,7 +83,21 @@ export function AccountForm() {
             </Button>
           </FieldGroup>
         </form>
-      </CardContent>
+  );
+
+  if (embedded) {
+    return formContent;
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle>Nova conta</CardTitle>
+        <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Wallet className="size-4" />
+        </div>
+      </CardHeader>
+      <CardContent>{formContent}</CardContent>
     </Card>
   );
 }

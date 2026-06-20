@@ -1,9 +1,13 @@
 import { redirect } from "next/navigation";
+import { CreditCard as CreditCardIcon, Plus } from "lucide-react";
 import { AccountForm } from "@/components/accounts/account-form";
 import { AccountList } from "@/components/accounts/account-list";
 import { AccountsSummary } from "@/components/accounts/accounts-summary";
 import { CreditCardForm } from "@/components/accounts/credit-card-form";
 import { CreditCardList } from "@/components/accounts/credit-card-list";
+import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Account,
@@ -90,32 +94,50 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     : undefined;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Contas</h1>
-        <p className="text-sm text-muted-foreground">
-          Centralize contas bancárias e cartões para acompanhar saldos e
-          limites.
-        </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Contas</h1>
+          <p className="text-sm text-muted-foreground">
+            Centralize contas bancárias e cartões para acompanhar saldos e
+            limites.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FormDialog
+            title="Nova conta"
+            description="Cadastre uma conta bancária para acompanhar o saldo."
+            trigger={
+              <Button>
+                <Plus className="size-4" />
+                Nova conta
+              </Button>
+            }
+          >
+            <AccountForm embedded />
+          </FormDialog>
+          <FormDialog
+            title="Novo cartão"
+            description="Cadastre um cartão de crédito vinculado a uma conta."
+            trigger={
+              <Button variant="outline" disabled={accounts.length === 0}>
+                <CreditCardIcon className="size-4" />
+                Novo cartão
+              </Button>
+            }
+          >
+            <CreditCardForm accounts={accounts} embedded />
+          </FormDialog>
+        </div>
       </div>
 
-      {statusMessage ? (
-        <div className="rounded-3xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          {statusMessage}
-        </div>
-      ) : null}
+      <StatusBanner message={statusMessage} />
 
       <AccountsSummary summary={summary} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <AccountForm />
-        <AccountList accounts={accounts} />
-      </div>
+      <AccountList accounts={accounts} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <CreditCardForm accounts={accounts} />
-        <CreditCardList cards={cards} accounts={accounts} />
-      </div>
+      <CreditCardList cards={cards} accounts={accounts} />
     </div>
   );
 }
