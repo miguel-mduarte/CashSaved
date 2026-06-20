@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -72,13 +73,10 @@ export function AccountForm() {
             <div className="grid gap-5 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="account-balance">Saldo inicial</FieldLabel>
-                <Input
+                <CurrencyInput
                   id="account-balance"
                   name="initial_balance"
-                  type="number"
-                  step="0.01"
-                  defaultValue="0"
-                  required
+                  allowNegative
                 />
               </Field>
               <Field>

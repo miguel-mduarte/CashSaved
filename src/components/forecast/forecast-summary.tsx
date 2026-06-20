@@ -30,6 +30,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -123,14 +124,10 @@ function EditMonthlyPlannedItemDialog({
                 <FieldLabel htmlFor={`override-amount-${item.id}`}>
                   Valor deste mes
                 </FieldLabel>
-                <Input
+                <CurrencyInput
                   id={`override-amount-${item.id}`}
                   name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
                   defaultValue={item.amount}
-                  required
                 />
               </Field>
               <Field>

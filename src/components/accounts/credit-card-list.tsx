@@ -36,6 +36,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -209,28 +210,20 @@ function EditCreditCardDialog({
                 <FieldLabel htmlFor={`card-limit-${card.id}`}>
                   Limite total
                 </FieldLabel>
-                <Input
+                <CurrencyInput
                   id={`card-limit-${card.id}`}
                   name="credit_limit"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  defaultValue={String(card.credit_limit)}
-                  required
+                  defaultValue={Number(card.credit_limit)}
                 />
               </Field>
               <Field>
                 <FieldLabel htmlFor={`card-used-${card.id}`}>
                   Limite utilizado
                 </FieldLabel>
-                <Input
+                <CurrencyInput
                   id={`card-used-${card.id}`}
                   name="used_amount"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  defaultValue={String(card.used_amount)}
-                  required
+                  defaultValue={Number(card.used_amount)}
                 />
               </Field>
             </div>
