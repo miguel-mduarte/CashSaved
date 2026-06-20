@@ -6,7 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import type { PlannedEntryType, PlannedRecurrence } from "@/types/forecast";
 
 const plannedEntryTypes = new Set<PlannedEntryType>(["income", "expense"]);
-const plannedRecurrences = new Set<PlannedRecurrence>(["once", "monthly"]);
+const plannedRecurrences = new Set<PlannedRecurrence>([
+  "once",
+  "monthly",
+  "yearly",
+]);
 
 function normalizeText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value.trim() : "";
@@ -42,6 +46,12 @@ function normalizeRecurrence(value: FormDataEntryValue | null) {
   const recurrence = normalizeText(value) as PlannedRecurrence;
 
   return plannedRecurrences.has(recurrence) ? recurrence : null;
+}
+
+function normalizeInterval(value: FormDataEntryValue | null) {
+  const n = Math.round(Number(normalizeText(value)));
+
+  return Number.isFinite(n) && n >= 1 ? n : 1;
 }
 
 function normalizeOptionalDate(value: FormDataEntryValue | null) {
@@ -82,6 +92,7 @@ export async function createPlannedExpense(formData: FormData) {
   const amount = normalizeAmount(formData.get("amount"));
   const type = normalizeType(formData.get("type"));
   const recurrence = normalizeRecurrence(formData.get("recurrence"));
+  const recurrenceInterval = normalizeInterval(formData.get("recurrence_interval"));
   const expectedDate = normalizeText(formData.get("expected_date"));
   const recurrenceEndDate = normalizeOptionalDate(
     formData.get("recurrence_end_date")
@@ -107,9 +118,10 @@ export async function createPlannedExpense(formData: FormData) {
     amount,
     type,
     recurrence,
+    recurrence_interval: recurrence === "monthly" ? recurrenceInterval : 1,
     expected_date: expectedDate,
     recurrence_end_date:
-      recurrence === "monthly" ? recurrenceEndDate : null,
+      recurrence !== "once" ? recurrenceEndDate : null,
   });
 
   if (error) {
@@ -128,6 +140,7 @@ export async function updatePlannedExpense(formData: FormData) {
   const amount = normalizeAmount(formData.get("amount"));
   const type = normalizeType(formData.get("type"));
   const recurrence = normalizeRecurrence(formData.get("recurrence"));
+  const recurrenceInterval = normalizeInterval(formData.get("recurrence_interval"));
   const expectedDate = normalizeText(formData.get("expected_date"));
   const recurrenceEndDate = normalizeOptionalDate(
     formData.get("recurrence_end_date")
@@ -156,9 +169,10 @@ export async function updatePlannedExpense(formData: FormData) {
         amount,
         type,
         recurrence,
+        recurrence_interval: recurrence === "monthly" ? recurrenceInterval : 1,
         expected_date: expectedDate,
         recurrence_end_date:
-          recurrence === "monthly" ? recurrenceEndDate : null,
+          recurrence !== "once" ? recurrenceEndDate : null,
       },
       { count: "exact" }
     )
