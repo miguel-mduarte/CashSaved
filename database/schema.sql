@@ -83,8 +83,9 @@ create table planned_expenses (
     type in ('income', 'expense')
   ),
   recurrence text not null default 'once' check (
-    recurrence in ('once', 'monthly')
+    recurrence in ('once', 'monthly', 'yearly')
   ),
+  recurrence_interval int not null default 1 check (recurrence_interval >= 1),
   expected_date date not null,
   recurrence_end_date date,
 
@@ -758,3 +759,43 @@ to authenticated;
 grant select, insert, update, delete
 on credit_cards
 to authenticated;
+
+-- =========================================
+-- STORAGE (AVATARS)
+-- =========================================
+
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
+
+create policy "Avatar images are publicly accessible"
+on storage.objects
+for select
+using (bucket_id = 'avatars');
+
+create policy "Users can upload their own avatar"
+on storage.objects
+for insert
+to authenticated
+with check (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+create policy "Users can update their own avatar"
+on storage.objects
+for update
+to authenticated
+using (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+create policy "Users can delete their own avatar"
+on storage.objects
+for delete
+to authenticated
+using (
+  bucket_id = 'avatars'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);

@@ -25,12 +25,23 @@ export default async function DashboardLayout({
 
   const metadata = user.user_metadata as GoogleMetadata;
 
+  // A tabela profiles é a fonte de verdade do nome/foto (editáveis pelo usuário);
+  // o metadata do OAuth é só fallback no primeiro acesso.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+
   return (
     <DashboardShell
       user={{
+        id: user.id,
         email: user.email ?? "",
-        name: metadata.full_name ?? metadata.name ?? null,
-        avatarUrl: metadata.avatar_url ?? metadata.picture ?? null,
+        name: profile?.full_name ?? metadata.full_name ?? metadata.name ?? null,
+        avatarUrl:
+          profile?.avatar_url ?? metadata.avatar_url ?? metadata.picture ?? null,
+        createdAt: user.created_at ?? null,
       }}
     >
       {children}

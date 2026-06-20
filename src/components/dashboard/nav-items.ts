@@ -6,7 +6,6 @@ import {
   TrendingUp,
   PiggyBank,
   Upload,
-  Settings,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,5 +23,4 @@ export const navItems: NavItem[] = [
   { label: "Investimentos", href: "/dashboard/investments", icon: TrendingUp },
   { label: "Contas", href: "/dashboard/accounts", icon: PiggyBank },
   { label: "Importar", href: "/dashboard/import", icon: Upload },
-  { label: "Configurações", href: "/dashboard/settings", icon: Settings },
 ];
