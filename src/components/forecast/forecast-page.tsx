@@ -1,6 +1,7 @@
 import { ForecastInsights } from "@/components/forecast/forecast-insights";
 import { ForecastSummary } from "@/components/forecast/forecast-summary";
 import { ForecastTimeline } from "@/components/forecast/forecast-timeline";
+import { InstallmentSimulator } from "@/components/forecast/installment-simulator";
 import { PlannedExpenseForm } from "@/components/forecast/planned-expense-form";
 import { PlannedExpensesList } from "@/components/forecast/planned-expenses-list";
 import type { ForecastMonth, PlannedExpense } from "@/types/forecast";
@@ -15,7 +16,7 @@ type ForecastPageProps = {
 export function ForecastPage({
   months,
   plannedExpenses,
-  startingBalance: _startingBalance,
+  startingBalance,
   statusMessage,
 }: ForecastPageProps) {
   return (
@@ -39,6 +40,8 @@ export function ForecastPage({
       <ForecastInsights months={months} />
 
       <ForecastTimeline months={months} />
+
+      <InstallmentSimulator months={months} startingBalance={startingBalance} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
         <PlannedExpenseForm />

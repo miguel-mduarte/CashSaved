@@ -1,0 +1,405 @@
+"use client";
+
+import {
+  ArrowRight,
+  CheckCircle2,
+  PiggyBank,
+  ShoppingCart,
+  Sparkles,
+} from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { toDateValue } from "@/lib/financial-metrics";
+import { formatCurrency } from "@/lib/formatters";
+import { compareInstallmentScenarios } from "@/lib/installment-simulator";
+import { cn } from "@/lib/utils";
+import type { ForecastMonth, ForecastRisk } from "@/types/forecast";
+import { forecastRiskLabels } from "@/types/forecast";
+import type { InstallmentScenario } from "@/types/installment";
+
+const riskBadge: Record<ForecastRisk, string> = {
+  healthy: "bg-success/10 text-success",
+  attention: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
+  risk: "bg-orange-500/10 text-orange-600",
+  critical: "bg-destructive/10 text-destructive",
+};
+
+const riskText: Record<ForecastRisk, string> = {
+  healthy: "text-success",
+  attention: "text-yellow-600 dark:text-yellow-400",
+  risk: "text-orange-500",
+  critical: "text-destructive",
+};
+
+function isValidDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function installmentLabel(installments: number) {
+  return installments === 1 ? "À vista" : `${installments}x`;
+}
+
+function ScenarioCard({
+  scenario,
+  isRecommended,
+  isActive,
+  onSelect,
+}: {
+  scenario: InstallmentScenario;
+  isRecommended: boolean;
+  isActive: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "flex flex-col gap-2 rounded-2xl border bg-card p-4 text-left transition-colors",
+        isActive
+          ? "border-primary ring-1 ring-primary"
+          : "border-border hover:border-primary/40",
+        !scenario.feasible && "opacity-80"
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold">
+          {installmentLabel(scenario.installments)}
+        </span>
+        {isRecommended ? (
+          <span className="inline-flex items-center gap-1 rounded-3xl bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+            <Sparkles className="size-3" />
+            Recomendado
+          </span>
+        ) : null}
+      </div>
+
+      <div className="text-lg font-semibold tabular-nums">
+        {formatCurrency(scenario.installmentAmount)}
+        {scenario.installments > 1 ? (
+          <span className="ml-1 text-xs font-normal text-muted-foreground">
+            /mês
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span
+          className={cn(
+            "inline-flex items-center rounded-3xl px-2 py-0.5 font-medium",
+            riskBadge[scenario.worstRisk]
+          )}
+        >
+          {forecastRiskLabels[scenario.worstRisk]}
+        </span>
+        <span className="text-muted-foreground">
+          Saldo mín.{" "}
+          <span
+            className={cn(
+              "font-medium tabular-nums",
+              scenario.minCumulativeBalance < 0
+                ? "text-destructive"
+                : "text-foreground"
+            )}
+          >
+            {formatCurrency(scenario.minCumulativeBalance)}
+          </span>
+        </span>
+      </div>
+
+      {scenario.monthsUsingAccumulatedBalance > 0 ? (
+        <div className="flex items-center gap-1 text-xs text-yellow-700 dark:text-yellow-400">
+          <PiggyBank className="size-3" />
+          Usa reserva em {scenario.monthsUsingAccumulatedBalance}{" "}
+          {scenario.monthsUsingAccumulatedBalance > 1 ? "meses" : "mês"}
+        </div>
+      ) : null}
+
+      {scenario.installmentsBeyondHorizon > 0 ? (
+        <div className="text-xs text-muted-foreground">
+          {scenario.installmentsBeyondHorizon} parcela
+          {scenario.installmentsBeyondHorizon > 1 ? "s" : ""} além dos 12 meses
+        </div>
+      ) : null}
+    </button>
+  );
+}
+
+function ScenarioImpact({
+  scenario,
+  productName,
+}: {
+  scenario: InstallmentScenario;
+  productName: string;
+}) {
+  const rows = scenario.affectedMonths;
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+        As parcelas desta compra caem além dos próximos 12 meses projetados.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="text-sm font-medium">
+        Impacto de {productName ? `"${productName}" ` : ""}
+        em {installmentLabel(scenario.installments).toLowerCase()}
+      </div>
+      <div className="space-y-2">
+        {rows.map((month) => (
+          <div
+            key={month.key}
+            className="rounded-2xl bg-muted/30 px-3 py-2.5 text-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium capitalize">{month.label}</span>
+              {month.cumulativeBalance < 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-3xl bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+                  <ShoppingCart className="size-3" />
+                  Saldo negativo
+                </span>
+              ) : month.usesAccumulatedBalance ? (
+                <span className="inline-flex items-center gap-1 rounded-3xl bg-yellow-500/10 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:text-yellow-400">
+                  <PiggyBank className="size-3" />
+                  Usa saldo acumulado
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-3xl bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+                  <CheckCircle2 className="size-3" />
+                  Coberto pela receita
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+              <span>
+                Receita{" "}
+                <span className="font-medium text-foreground">
+                  {formatCurrency(month.income)}
+                </span>
+              </span>
+              <span>
+                Parcela{" "}
+                <span className="font-medium text-destructive">
+                  {formatCurrency(month.installmentAmount)}
+                </span>
+              </span>
+              <span>
+                Saldo do mês{" "}
+                <span
+                  className={cn(
+                    "font-medium",
+                    month.projectedBalance < 0
+                      ? "text-destructive"
+                      : "text-foreground"
+                  )}
+                >
+                  {formatCurrency(month.projectedBalance)}
+                </span>
+              </span>
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+              <span>Acumulado</span>
+              <span>{formatCurrency(month.baselineCumulativeBalance)}</span>
+              <ArrowRight className="size-3" />
+              <span className={cn("font-semibold", riskText[month.risk])}>
+                {formatCurrency(month.cumulativeBalance)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Quando a receita do mês não cobre a parcela, a diferença sai do seu
+        saldo acumulado (reserva).
+      </p>
+    </div>
+  );
+}
+
+export function InstallmentSimulator({
+  months,
+  startingBalance,
+}: {
+  months: ForecastMonth[];
+  startingBalance: number;
+}) {
+  const [productName, setProductName] = useState("");
+  const [amount, setAmount] = useState(0);
+  const [purchaseDate, setPurchaseDate] = useState(toDateValue(new Date()));
+  const [customInstallments, setCustomInstallments] = useState("");
+  const [selectedInstallments, setSelectedInstallments] = useState<
+    number | null
+  >(null);
+
+  const options = useMemo(() => {
+    const base = [1, 3, 6, 12];
+    const custom = parseInt(customInstallments, 10);
+
+    if (
+      Number.isFinite(custom) &&
+      custom >= 2 &&
+      custom <= 48 &&
+      !base.includes(custom)
+    ) {
+      base.push(custom);
+    }
+
+    return base.sort((a, b) => a - b);
+  }, [customInstallments]);
+
+  const comparison = useMemo(() => {
+    if (amount <= 0 || !isValidDate(purchaseDate)) {
+      return null;
+    }
+
+    return compareInstallmentScenarios({
+      baseMonths: months,
+      startingBalance,
+      totalAmount: amount,
+      purchaseDate,
+      options,
+    });
+  }, [amount, purchaseDate, months, startingBalance, options]);
+
+  const activeScenario = comparison
+    ? (comparison.scenarios.find(
+        (scenario) => scenario.installments === selectedInstallments
+      ) ?? comparison.recommended)
+    : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ShoppingCart className="size-5" />
+          Simulador de parcelamento
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Descubra se você pode comprar algo e qual o melhor número de parcelas
+          sem comprometer seu saldo dos próximos meses.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-6 xl:grid-cols-[minmax(280px,360px)_1fr]">
+          <FieldGroup className="gap-5">
+            <Field>
+              <FieldLabel htmlFor="installment-product">Produto</FieldLabel>
+              <Input
+                id="installment-product"
+                value={productName}
+                onChange={(event) => setProductName(event.target.value)}
+                placeholder="Ex: Notebook, geladeira, viagem"
+              />
+            </Field>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="installment-amount">
+                  Valor total
+                </FieldLabel>
+                <CurrencyInput
+                  id="installment-amount"
+                  onValueChange={setAmount}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="installment-date">
+                  Data da compra
+                </FieldLabel>
+                <DatePicker
+                  id="installment-date"
+                  defaultValue={purchaseDate}
+                  onChange={setPurchaseDate}
+                />
+              </Field>
+            </div>
+
+            <Field>
+              <FieldLabel htmlFor="installment-custom">
+                Comparar também (parcelas)
+              </FieldLabel>
+              <Input
+                id="installment-custom"
+                type="number"
+                min="2"
+                max="48"
+                step="1"
+                value={customInstallments}
+                onChange={(event) => setCustomInstallments(event.target.value)}
+                placeholder="Ex: 10"
+              />
+              <p className="text-xs text-muted-foreground">
+                Já comparamos à vista, 3x, 6x e 12x automaticamente.
+              </p>
+            </Field>
+          </FieldGroup>
+
+          <div className="flex flex-col gap-4">
+            {comparison ? (
+              <>
+                <div
+                  className={cn(
+                    "flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm",
+                    comparison.recommended.feasible
+                      ? "border-success/30 bg-success/10 text-success"
+                      : "border-destructive/30 bg-destructive/10 text-destructive"
+                  )}
+                >
+                  {comparison.recommended.feasible ? (
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                  ) : (
+                    <Sparkles className="mt-0.5 size-4 shrink-0" />
+                  )}
+                  <span>{comparison.reason}</span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {comparison.scenarios.map((scenario) => (
+                    <ScenarioCard
+                      key={scenario.installments}
+                      scenario={scenario}
+                      isRecommended={
+                        scenario.installments ===
+                        comparison.recommended.installments
+                      }
+                      isActive={
+                        scenario.installments === activeScenario?.installments
+                      }
+                      onSelect={() =>
+                        setSelectedInstallments(scenario.installments)
+                      }
+                    />
+                  ))}
+                </div>
+
+                {activeScenario ? (
+                  <ScenarioImpact
+                    scenario={activeScenario}
+                    productName={productName.trim()}
+                  />
+                ) : null}
+              </>
+            ) : (
+              <div className="flex h-full min-h-40 items-center justify-center rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                Informe o valor e a data da compra para simular o impacto nos
+                próximos meses.
+              </div>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
