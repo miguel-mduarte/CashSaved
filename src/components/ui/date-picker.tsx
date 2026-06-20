@@ -13,9 +13,10 @@ import { cn } from "@/lib/utils"
 
 type DatePickerProps = {
   id?: string
-  name: string
+  name?: string
   defaultValue?: string
   placeholder?: string
+  onChange?: (value: string) => void
 }
 
 const weekdayLabels = ["D", "S", "T", "Q", "Q", "S", "S"]
@@ -76,6 +77,7 @@ export function DatePicker({
   name,
   defaultValue = "",
   placeholder = "Selecione uma data",
+  onChange,
 }: DatePickerProps) {
   const initialDate = parseDateValue(defaultValue)
   const [open, setOpen] = React.useState(false)
@@ -92,14 +94,18 @@ export function DatePicker({
   }
 
   function selectDate(date: Date) {
-    setValue(toDateValue(date))
+    const nextValue = toDateValue(date)
+    setValue(nextValue)
     setMonthDate(date)
     setOpen(false)
+    onChange?.(nextValue)
   }
 
   return (
     <>
-      <input type="hidden" name={name} value={value} readOnly />
+      {name ? (
+        <input type="hidden" name={name} value={value} readOnly />
+      ) : null}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button

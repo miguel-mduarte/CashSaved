@@ -131,7 +131,7 @@ function plannedItemForMonth({
 }
 
 // Faixas de comprometimento da renda (Fase 4) + guarda de saldo acumulado negativo.
-function riskFor({
+export function riskFor({
   commitment,
   cumulativeBalance,
 }: {

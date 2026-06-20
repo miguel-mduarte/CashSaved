@@ -34,6 +34,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -208,14 +209,10 @@ function EditPlannedExpenseDialog({
                 <FieldLabel htmlFor={`planned-amount-${plannedExpense.id}`}>
                   Valor
                 </FieldLabel>
-                <Input
+                <CurrencyInput
                   id={`planned-amount-${plannedExpense.id}`}
                   name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
                   defaultValue={Number(plannedExpense.amount)}
-                  required
                 />
               </Field>
               <Field>

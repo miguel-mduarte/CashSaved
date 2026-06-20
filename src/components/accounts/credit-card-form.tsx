@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -95,27 +96,11 @@ export function CreditCardForm({ accounts }: { accounts: Account[] }) {
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="card-limit">Limite total</FieldLabel>
-                  <Input
-                    id="card-limit"
-                    name="credit_limit"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    defaultValue="0"
-                    required
-                  />
+                  <CurrencyInput id="card-limit" name="credit_limit" />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="card-used">Limite utilizado</FieldLabel>
-                  <Input
-                    id="card-used"
-                    name="used_amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    defaultValue="0"
-                    required
-                  />
+                  <CurrencyInput id="card-used" name="used_amount" />
                 </Field>
               </div>
 

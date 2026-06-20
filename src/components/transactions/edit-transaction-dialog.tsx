@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Account, CreditCard } from "@/types/account";
@@ -79,15 +80,10 @@ export function EditTransactionDialog({
                 <FieldLabel htmlFor={`amount-${transaction.id}`}>
                   Valor
                 </FieldLabel>
-                <Input
+                <CurrencyInput
                   id={`amount-${transaction.id}`}
                   name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  inputMode="decimal"
                   defaultValue={Number(transaction.amount)}
-                  required
                 />
               </Field>
               <Field>

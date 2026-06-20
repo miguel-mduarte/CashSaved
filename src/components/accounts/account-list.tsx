@@ -31,6 +31,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -152,13 +153,11 @@ function EditAccountDialog({ account }: { account: Account }) {
                 <FieldLabel htmlFor={`account-balance-${account.id}`}>
                   Saldo inicial
                 </FieldLabel>
-                <Input
+                <CurrencyInput
                   id={`account-balance-${account.id}`}
                   name="initial_balance"
-                  type="number"
-                  step="0.01"
-                  defaultValue={String(account.initial_balance)}
-                  required
+                  allowNegative
+                  defaultValue={Number(account.initial_balance)}
                 />
               </Field>
               <Field>

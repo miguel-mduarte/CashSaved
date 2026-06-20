@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -139,14 +140,7 @@ export function PlannedExpenseForm() {
             <div className="grid gap-5 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="planned-amount">Valor</FieldLabel>
-                <Input
-                  id="planned-amount"
-                  name="amount"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                />
+                <CurrencyInput id="planned-amount" name="amount" />
               </Field>
               <Field>
                 <FieldLabel htmlFor="planned-date">Data prevista</FieldLabel>

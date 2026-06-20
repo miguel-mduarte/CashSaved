@@ -338,14 +338,22 @@ Evitar features enterprise prematuras.
 - Bucket `avatars` + policies versionados em `database/schema.sql` (seção STORAGE) e na migração `20260619_avatars_storage.sql`
 - Página de Ajuda em `src/app/dashboard/help/page.tsx` (contato de suporte + FAQ)
 
+**Simulador de Parcelamento Inteligente concluído (Forecast — Fase 5):**
+- Feature "what-if" 100% client-side: simula o impacto de uma compra sobre o forecast já calculado, sem persistência nem Server Action
+- Entrada: produto (rótulo), valor total, data da compra e parcelas extras opcionais; compara automaticamente à vista, 3x, 6x e 12x (`defaultInstallmentOptions`)
+- Motor puro em `src/lib/installment-simulator.ts`: `simulateInstallment` distribui o valor em N parcelas mês a mês (última parcela absorve o arredondamento), sobrepõe cada parcela às despesas do mês e recalcula `projectedBalance`, `cumulativeBalance`, `commitment` e `risk` reusando `riskFor` (exportada de `forecast-engine.ts`)
+- `compareInstallmentScenarios` avalia todos os prazos e recomenda o **menor número de parcelas que mantém todos os meses saudáveis**; se nenhum for saudável, cai para o que mantém o saldo positivo (atenção) e, por fim, alerta quando nem o prazo mais longo evita saldo negativo (`feasible = minCumulativeBalance >= 0`)
+- Tipos em `src/types/installment.ts` (`SimulatedMonth`, `InstallmentScenario`, `InstallmentComparison`); cada cenário reporta parcela, pior risco, saldo mínimo, viabilidade e parcelas além do horizonte de 12 meses
+- UI em `src/components/forecast/installment-simulator.tsx`: banner de recomendação, cards de cenário selecionáveis e detalhamento do impacto mês a mês (saldo acumulado antes → depois). Renderizada na `forecast-page.tsx` recebendo `months` e `startingBalance`
+- `DatePicker` (`src/components/ui/date-picker.tsx`) ganhou `name` opcional e callback `onChange` para uso fora de `<form>` (mantém retrocompatibilidade: ainda emite hidden input quando `name` é passado)
+
 **Próximas etapas (MVP produto):**
 1. Aplicar no Supabase as migrações ainda não aplicadas: `20260620_forecast_yearly.sql`, `20260620_planned_expense_interval.sql` e `20260619_avatars_storage.sql`
-2. Forecast — Fase 5: Simulador de parcelamento inteligente (dado produto + valor, simular 3x/6x/12x e recomendar o melhor)
-3. Forecast — Fase 6: Melhor mês para comprar (análise temporal comparando comprometimento por mês)
-4. Forecast — Fase 8: Memória financeira (detectar gastos anuais recorrentes no histórico e sugerir `planned_expenses`)
-5. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
-6. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
-7. Open Finance
+2. Forecast — Fase 6: Melhor mês para comprar (análise temporal comparando comprometimento por mês)
+3. Forecast — Fase 8: Memória financeira (detectar gastos anuais recorrentes no histórico e sugerir `planned_expenses`)
+4. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
+5. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
+6. Open Finance
 
 ---
 
@@ -402,6 +410,7 @@ src/
 - **Filtros de listagem:** preferir URL/search params em páginas server-rendered do dashboard
 - **Exclusão de transações:** deletar sempre com `.eq("id", id).eq("user_id", user.id)` além de RLS
 - **Datas em formulários:** não usar `<input type="date">`; usar `DatePicker` de `src/components/ui/date-picker.tsx` para evitar UI nativa fora do tema
+- **Valores monetários em formulários:** usar `CurrencyInput` de `src/components/ui/currency-input.tsx` (estilo caixa eletrônico: começa em 0,00, dígitos preenchem da direita, vírgula fixa com 2 casas). Submete número com ponto decimal via input oculto `name` (compatível com `Number(value.replace(",", "."))` nas Server Actions); usar `allowNegative` para saldos (ex.: `accounts.initial_balance`). Não usar `<input type="number">` para dinheiro em BRL. Exceção: preço unitário de investimentos usa `numeric(20,8)` (precisão cripto) e segue como `Input` numérico
 - **Brand icon:** usar `CashSavedIcon`, que herda `currentColor`; evitar `<img>` quando o ícone precisar acompanhar o tema
 - **Métricas financeiras:** manter cálculos agregados em `src/lib/financial-metrics.ts`; componentes de dashboard devem receber métricas prontas
 - **Formatadores:** reutilizar `src/lib/formatters.ts` para moeda e datas em vez de recriar `Intl.NumberFormat`/`Intl.DateTimeFormat`
@@ -410,6 +419,7 @@ src/
 - **Recorrências do forecast:** `planned_expenses.recurrence` aceita `once`, `monthly` e `yearly`; `recurrence_interval` (int, padrão 1) define o intervalo em meses para `monthly` (ex.: 3 = trimestral); ajustes de ocorrência mensal específica ficam em `planned_expense_overrides`
 - **Labels de recorrência:** usar `formatRecurrenceLabel(recurrence, interval)` de `src/types/forecast.ts`; não hardcodar "Mensal" sem considerar o intervalo
 - **Insights de forecast:** `forecast-insights.tsx` gera alertas automáticos a partir de `ForecastMonth[]`; `forecast-timeline.tsx` renderiza barras coloridas por `ForecastRisk`
+- **Simulador de parcelamento:** manter a simulação como funções puras em `src/lib/installment-simulator.ts` (sobrepõe parcelas a um `ForecastMonth[]` base já calculado, sem Supabase nem persistência); recomendação prioriza o menor prazo que mantém o forecast saudável; reusar `riskFor` de `forecast-engine.ts` em vez de duplicar as faixas de risco
 - **Risco do forecast:** `ForecastRisk` = `healthy` / `attention` / `risk` / `critical`; calculado pelo engine com base em `commitment` e `cumulativeBalance`
 - **Investimentos:** `quantity` e `price` em `numeric(20,8)` (precisão de crypto); `fees` em `numeric(12,2)`; sempre referenciar `assets(id)` em vez de duplicar ticker/nome
 - **Catálogo de ativos:** `assets` é compartilhado globalmente e permite criação autenticada no MVP; identificar ativos por `(symbol, market)`

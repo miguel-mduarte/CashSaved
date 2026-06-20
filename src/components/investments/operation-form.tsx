@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -175,14 +176,7 @@ export function OperationForm({ portfolios }: { portfolios: Portfolio[] }) {
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="operation-fees">Taxas</FieldLabel>
-                  <Input
-                    id="operation-fees"
-                    name="fees"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    defaultValue="0"
-                  />
+                  <CurrencyInput id="operation-fees" name="fees" />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="operation-date">Data</FieldLabel>
