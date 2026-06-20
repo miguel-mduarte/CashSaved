@@ -30,6 +30,23 @@ export function parseDecimalAmount(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+// "−R$ 13,00" | "+R$ 4.000,00" | "R$ 1.000,00" -> número assinado (vírgula decimal)
+// Aceita o prefixo "R$", sinal "+"/"-" e o sinal de menos Unicode "−" (U+2212).
+export function parseBrazilianCurrency(raw: string): number | null {
+  const trimmed = raw.trim();
+  const isNegative = /^[-−]/.test(trimmed);
+  const digits = trimmed.replace(/[^\d.,]/g, "");
+  const value = parseBrazilianAmount(digits);
+
+  if (value === null) {
+    return null;
+  }
+
+  const magnitude = Math.abs(value);
+
+  return isNegative ? -magnitude : magnitude;
+}
+
 // "dd/mm/yyyy" -> "yyyy-mm-dd"
 export function parseBrazilianDate(raw: string): string | null {
   const match = raw.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -39,6 +56,19 @@ export function parseBrazilianDate(raw: string): string | null {
   }
 
   const [, day, month, year] = match;
+
+  return `${year}-${month}-${day}`;
+}
+
+// "yyyy-mm-dd" -> "yyyy-mm-dd" (valida e normaliza)
+export function parseIsoDate(raw: string): string | null {
+  const match = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+  if (!match) {
+    return null;
+  }
+
+  const [, year, month, day] = match;
 
   return `${year}-${month}-${day}`;
 }

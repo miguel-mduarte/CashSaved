@@ -36,43 +36,57 @@ export default async function ForecastRoute({
   }
 
   const range = getForecastRange();
-  const [transactionsResult, plannedExpensesResult, overridesResult] =
-    await Promise.all([
-      supabase
-        .from("transactions")
-        .select(
-          "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .gte("transaction_date", range.startDate)
-        .lt("transaction_date", range.endDate),
-      supabase
-        .from("planned_expenses")
-        .select(
-          "id, user_id, title, description, amount, type, recurrence, expected_date, recurrence_end_date, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .lt("expected_date", range.endDate)
-        .order("expected_date", { ascending: true }),
-      supabase
-        .from("planned_expense_overrides")
-        .select(
-          "id, user_id, planned_expense_id, month, title, description, amount, expected_date, is_skipped, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .gte("month", range.startDate)
-        .lt("month", range.endDate),
-    ]);
+  const [
+    transactionsResult,
+    plannedExpensesResult,
+    overridesResult,
+    accountsResult,
+  ] = await Promise.all([
+    supabase
+      .from("transactions")
+      .select(
+        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .gte("transaction_date", range.startDate)
+      .lt("transaction_date", range.endDate),
+    supabase
+      .from("planned_expenses")
+      .select(
+        "id, user_id, title, description, amount, type, recurrence, recurrence_interval, expected_date, recurrence_end_date, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .lt("expected_date", range.endDate)
+      .order("expected_date", { ascending: true }),
+    supabase
+      .from("planned_expense_overrides")
+      .select(
+        "id, user_id, planned_expense_id, month, title, description, amount, expected_date, is_skipped, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .gte("month", range.startDate)
+      .lt("month", range.endDate),
+    supabase
+      .from("accounts")
+      .select("initial_balance")
+      .eq("user_id", user.id),
+  ]);
 
   const transactions = (transactionsResult.data ?? []) as Transaction[];
   const plannedExpenses = (plannedExpensesResult.data ??
     []) as PlannedExpense[];
   const plannedExpenseOverrides = (overridesResult.data ??
     []) as PlannedExpenseOverride[];
+  // Saldo atual das contas é o ponto de partida da projeção acumulada.
+  const startingBalance = (accountsResult.data ?? []).reduce(
+    (total, account) => total + Number(account.initial_balance),
+    0
+  );
   const months = buildForecast({
     transactions,
     plannedExpenses,
     plannedExpenseOverrides,
+    startingBalance,
   });
   const statusMessage = params?.status
     ? statusMessages[params.status]
@@ -82,6 +96,7 @@ export default async function ForecastRoute({
     <ForecastPage
       months={months}
       plannedExpenses={plannedExpenses}
+      startingBalance={startingBalance}
       statusMessage={statusMessage}
     />
   );

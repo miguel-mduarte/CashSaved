@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Figtree } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { ThemeScript } from "@/components/theme/theme-script";
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -32,8 +33,12 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={cn("dark font-sans", figtree.variable)}
+      className={cn("font-sans", figtree.variable)}
+      suppressHydrationWarning
     >
+      <head>
+        <ThemeScript />
+      </head>
       <body>{children}</body>
     </html>
   );

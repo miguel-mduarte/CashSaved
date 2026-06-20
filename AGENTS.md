@@ -253,20 +253,21 @@ Evitar features enterprise prematuras.
 - `src/lib/formatters.ts` centraliza formatação de moeda, data curta e mês
 - `src/components/dashboard/financial-overview.tsx` renderiza cards, categorias e recentes
 
-**Forecast Engine inicial concluído** (P1):
+**Forecast Engine concluído (V1 completo):**
 - Rota `/dashboard/forecast` adicionada à navegação lateral
-- `planned_expenses` versionada em `database/schema.sql` e migração incremental `database/migrations/20260616_forecast_engine.sql`
-- Evolução de recorrência versionada em `database/migrations/20260616_forecast_recurrence.sql`
+- `planned_expenses` versionada em `database/schema.sql`; migrações incrementais: `20260616_forecast_engine.sql`, `20260616_forecast_recurrence.sql`, `20260620_forecast_yearly.sql`, `20260620_planned_expense_interval.sql`
 - CRUD completo de planejamentos financeiros com Server Actions em `src/actions/forecast.ts`
-- Tipos de domínio centralizados em `src/types/forecast.ts`
+- Tipos de domínio centralizados em `src/types/forecast.ts`; helper `formatRecurrenceLabel(recurrence, interval)` para labels de recorrência
 - Forecast dos próximos 12 meses calculado em `src/lib/forecast-engine.ts`
 - Forecast considera `transactions` registradas e `planned_expenses`
-- `planned_expenses` suporta `type` (`income` / `expense`) e `recurrence` (`once` / `monthly`)
-- Receitas previstas e despesas planejadas podem ser únicas ou recorrentes mensalmente
-- `planned_expense_overrides` permite ajustar uma ocorrência mensal específica sem alterar a recorrência base
-- Para cada mês calcula receitas registradas, receitas previstas, despesas registradas, despesas planejadas e saldo previsto
-- Indicadores visuais destacam saldo negativo e saldo baixo usando `--destructive`; meses saudáveis usam `--success`
-- UI separada em `src/components/forecast/forecast-page.tsx`, `forecast-summary.tsx`, `planned-expense-form.tsx` e `planned-expenses-list.tsx`
+- `planned_expenses` suporta `type` (`income` / `expense`), `recurrence` (`once` / `monthly` / `yearly`) e `recurrence_interval` (inteiro ≥ 1; padrão 1)
+- `recurrence_interval` permite recorrências a cada N meses: bimestral (2), trimestral (3), semestral (6) ou qualquer intervalo personalizado
+- `planned_expense_overrides` permite ajustar uma ocorrência mensal (intervalo 1) específica sem alterar a recorrência base
+- Para cada mês o engine calcula: receitas registradas, receitas previstas, despesas registradas, despesas planejadas, saldo do mês (`projectedBalance`), saldo acumulado (`cumulativeBalance`, partindo do `initial_balance` das contas), comprometimento da renda (`commitment = despesas / receitas`) e nível de risco (`ForecastRisk`: `healthy` / `attention` / `risk` / `critical`)
+- Faixas de risco: saudável (< 50%), atenção (50–75%), alto risco (75–90%), crítico (≥ 90% ou saldo acumulado negativo)
+- UI em `src/components/forecast/`: `forecast-page.tsx`, `forecast-summary.tsx`, `planned-expense-form.tsx`, `planned-expenses-list.tsx`
+- Novos componentes: `forecast-timeline.tsx` (barras horizontais coloridas por risco para visualização dos 12 meses), `forecast-insights.tsx` (insights proativos automáticos: meses críticos, saldo negativo iminente, comprometimento crescente, melhor mês, compromissos terminando)
+- Formulários de criação e edição apresentam Select com presets (Uma vez, Mensal, Bimestral, Trimestral, Semestral, Anual, Personalizado); "Personalizado" revela input numérico "A cada X meses"
 
 **Investimentos MVP implementado:**
 - Schema central em `database/schema.sql` cobre catálogo de ativos, cotações, portfólios e operações
@@ -312,9 +313,13 @@ Evitar features enterprise prematuras.
 **Importação de extratos (V1) concluída:**
 - Rota `/dashboard/import` adicionada à navegação lateral (ícone `Upload`)
 - Parsing 100% no cliente (funções puras), sem upload/armazenamento de arquivo; Server Action faz apenas o insert em lote revalidando tudo
-- Formatos suportados no V1: **OFX (genérico)**, **CSV Nubank** e **CSV Inter**; PDF fica para iteração futura
-- `src/types/import.ts` define o formato interno único `ImportedTransaction` (`date`, `description`, `amount` positivo, `type`, `externalId?`)
-- `src/lib/imports/`: `detect-bank.ts` (detecção + orquestração `parseStatement`), `normalize.ts` (datas/valores BR e OFX), `parse-csv.ts`, `parse-ofx.ts`, `parsers/nubank.ts`, `parsers/inter.ts`, `categorize.ts` (regras → nome de categoria)
+- Formatos suportados: **OFX (genérico)**, **CSV Nubank**, **CSV Inter**, **CSV PicPay** e **PDF Mercado Pago**
+- `src/types/import.ts` define o formato interno único `ImportedTransaction` (`date`, `description`, `amount` positivo, `type`, `externalId?`); `importFormats = ["csv", "ofx", "pdf"]`
+- `src/lib/imports/`: `detect-bank.ts` (detecção + orquestração `parseStatement`), `normalize.ts` (datas/valores BR e OFX), `parse-csv.ts`, `parse-ofx.ts`, `parse-pdf.ts`, `parsers/nubank.ts`, `parsers/inter.ts`, `parsers/picpay.ts`, `parsers/mercado-pago.ts`, `categorize.ts` (regras → nome de categoria)
+- CSV PicPay (`parsers/picpay.ts`): cabeçalho `data,hora,tipo,"origem / destino",valor,"forma de pagamento"`; data já em ISO (`parseIsoDate`); valor com prefixo `R$`, separador de milhar e sinal `+`/`−` (inclui o menos Unicode U+2212), tratado por `parseBrazilianCurrency`; descrição = `origem / destino` (fallback `tipo`)
+- PDF Mercado Pago (`parsers/mercado-pago.ts` + `parse-pdf.ts`): extração de texto no navegador via `pdfjs-dist` preservando a **ordem do content-stream** (não geometria — colunas Valor/Saldo embaralham); cada movimento é ancorado na linha terminadora `<id> R$ <valor> R$ <saldo>` (1º valor = lançamento com sinal, 2º = saldo) e no início por data `DD-MM-YYYY`; `externalId` = ID da operação. Validado contra o extrato real: 24 transações, somas batem com o resumo do PDF
+- `extractPdfText(file)` (`parse-pdf.ts`) só roda no cliente; usa `import()` dinâmico do pdfjs e o worker servido em `public/pdf.worker.min.mjs` (copiado pelo `postinstall` em `scripts/copy-pdf-worker.mjs`; arquivo é gitignored). No upload, PDF usa `file.arrayBuffer()` → texto; CSV/OFX seguem usando `file.text()`
+- Nubank e Inter em PDF ficaram fora de propósito: já têm OFX+CSV confiáveis e seu layout PDF (multi-coluna) é muito mais frágil. Adicionar novo banco PDF = novo `parsers/<banco>.ts` + detecção em `detect-bank.ts`
 - Valores normalizados como `amount` positivo + `type` (sinal define income/expense), consistente com `transactions`
 - Categorização automática (`categorize.ts`): (1) aprende do histórico já categorizado do usuário (`buildCategoryLearning`), (2) cai para regras estáticas; `cleanDescription` remove ruído bancário ("Pix enviado", "Compra no débito -", "Cp :12345-", números) antes de casar; `suggestCategoryId` só devolve id de categoria existente
 - Sugestão de criação de categorias: quando uma regra sugere um nome que o usuário não tem, a revisão oferece criar a categoria inline via `createCategoryFromSuggestion` (Server Action que retorna o registro, sem redirect, preservando o estado da revisão); cor escolhida deterministicamente pelo nome; ao criar, a nova categoria é aplicada às linhas correspondentes
@@ -325,12 +330,22 @@ Evitar features enterprise prematuras.
 - Detecção de recorrências (Fase 6) e insights pós-importação (Fase 9) ainda não implementados — ver `Importacoes-de-extratos.md`
 - Extratos de teste ficam em `exemplos-extratos/` (no `.gitignore` — dados financeiros pessoais, não versionar)
 
+**Menu do usuário, perfil e tema concluído:**
+- Menu do usuário (`src/components/dashboard/user-menu.tsx`): Perfil (abre `ProfileDialog`), Configurações (link `/dashboard/settings`), Tema (submenu Claro/Escuro), Ajuda (link `/dashboard/help`), separador e Sair. A aba **Configurações foi removida da sidebar** (`nav-items.ts`); segue acessível pelo menu
+- **Tema** claro/escuro via classe `dark` no `<html>` + `localStorage` (`theme`). `ThemeScript` (`src/components/theme/theme-script.tsx`) aplica antes da pintura (padrão escuro); hook `useTheme` (`use-theme.ts`) lê o estado com `useSyncExternalStore`. O root layout não força mais `dark` e usa `suppressHydrationWarning`
+- **Perfil** (`profile-dialog.tsx`): edita nome e foto, exibe e-mail e data de criação da conta (somente leitura). Foto sobe para o bucket Storage `avatars` (`<user_id>/<timestamp>`), URL pública salva em `profiles.avatar_url`. Server action `src/actions/profile.ts` (`updateProfile`) atualiza `profiles` e revalida o layout
+- **`profiles` é a fonte de verdade** de nome/foto: o layout do dashboard lê de `profiles` (fallback no metadata do OAuth). O callback OAuth agora usa `ignoreDuplicates: true` — só popula no 1º login, preservando edições nos logins seguintes
+- Bucket `avatars` + policies versionados em `database/schema.sql` (seção STORAGE) e na migração `20260619_avatars_storage.sql`
+- Página de Ajuda em `src/app/dashboard/help/page.tsx` (contato de suporte + FAQ)
+
 **Próximas etapas (MVP produto):**
-1. Aplicar/validar as migrações `20260616_forecast_engine.sql`, `20260616_forecast_recurrence.sql` e `20260619_accounts_cards.sql` no Supabase se ainda não aplicadas
-2. Evoluir forecast com parcelamentos, assinaturas e alertas financeiros
-3. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
-4. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
-5. Open Finance
+1. Aplicar no Supabase as migrações ainda não aplicadas: `20260620_forecast_yearly.sql`, `20260620_planned_expense_interval.sql` e `20260619_avatars_storage.sql`
+2. Forecast — Fase 5: Simulador de parcelamento inteligente (dado produto + valor, simular 3x/6x/12x e recomendar o melhor)
+3. Forecast — Fase 6: Melhor mês para comprar (análise temporal comparando comprometimento por mês)
+4. Forecast — Fase 8: Memória financeira (detectar gastos anuais recorrentes no histórico e sugerir `planned_expenses`)
+5. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa)
+6. Adicionar edição/exclusão de carteiras e operações se validado pelo uso
+7. Open Finance
 
 ---
 
@@ -369,7 +384,8 @@ src/
 
 - **Server Actions** para mutações que envolvem auth (ex: `signOut` em `src/components/dashboard/actions.ts`)
 - **Auth check em layout**, não em página — `src/app/dashboard/layout.tsx` é o gate único da área autenticada
-- **User metadata Google:** ler `user.user_metadata.full_name || .name` e `.avatar_url || .picture` (Google OAuth retorna `picture`)
+- **Perfil (nome/foto):** ler da tabela `profiles` (fonte de verdade, editável); usar `user.user_metadata.full_name || .name` e `.avatar_url || .picture` apenas como fallback. Não sobrescrever `profiles` no login (callback usa `ignoreDuplicates`)
+- **Tema:** alternar via `setTheme`/`useTheme` (`src/components/theme/use-theme.ts`); nunca fixar a classe `dark` no `<html>`
 - **Botão de ícone:** usar `<Button variant="ghost" size="icon-sm">` com ícone do `lucide-react`
 - **Primitivas shadcn:** usar componentes de `src/components/ui/` para controles de UI (Button, Input, Select, Textarea, Card etc.); criar a primitive shadcn correspondente antes de usar HTML puro em feature components
 - **Active nav state:** comparar `pathname === href` OU `pathname.startsWith(href)` (exceto para `/dashboard` raiz, que exige match exato)
@@ -389,9 +405,12 @@ src/
 - **Brand icon:** usar `CashSavedIcon`, que herda `currentColor`; evitar `<img>` quando o ícone precisar acompanhar o tema
 - **Métricas financeiras:** manter cálculos agregados em `src/lib/financial-metrics.ts`; componentes de dashboard devem receber métricas prontas
 - **Formatadores:** reutilizar `src/lib/formatters.ts` para moeda e datas em vez de recriar `Intl.NumberFormat`/`Intl.DateTimeFormat`
-- **Forecast:** manter cálculo de previsão em `src/lib/forecast-engine.ts`; componentes recebem meses já calculados
+- **Forecast:** manter cálculo de previsão em `src/lib/forecast-engine.ts`; componentes recebem meses já calculados (`ForecastMonth[]`)
 - **Planejamentos financeiros:** CRUD em `src/actions/forecast.ts`; sempre filtrar mutações por `.eq("id", id).eq("user_id", user.id)`
-- **Recorrências do forecast:** usar `planned_expenses.recurrence = 'monthly'` para recorrências mensais; ajustes de mês específico ficam em `planned_expense_overrides`
+- **Recorrências do forecast:** `planned_expenses.recurrence` aceita `once`, `monthly` e `yearly`; `recurrence_interval` (int, padrão 1) define o intervalo em meses para `monthly` (ex.: 3 = trimestral); ajustes de ocorrência mensal específica ficam em `planned_expense_overrides`
+- **Labels de recorrência:** usar `formatRecurrenceLabel(recurrence, interval)` de `src/types/forecast.ts`; não hardcodar "Mensal" sem considerar o intervalo
+- **Insights de forecast:** `forecast-insights.tsx` gera alertas automáticos a partir de `ForecastMonth[]`; `forecast-timeline.tsx` renderiza barras coloridas por `ForecastRisk`
+- **Risco do forecast:** `ForecastRisk` = `healthy` / `attention` / `risk` / `critical`; calculado pelo engine com base em `commitment` e `cumulativeBalance`
 - **Investimentos:** `quantity` e `price` em `numeric(20,8)` (precisão de crypto); `fees` em `numeric(12,2)`; sempre referenciar `assets(id)` em vez de duplicar ticker/nome
 - **Catálogo de ativos:** `assets` é compartilhado globalmente e permite criação autenticada no MVP; identificar ativos por `(symbol, market)`
 - **Holdings:** derivar de `investment_transactions` em runtime (custo médio, posição, P&L); não criar tabela materializada sem necessidade comprovada

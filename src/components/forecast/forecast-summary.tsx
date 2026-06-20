@@ -36,23 +36,36 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { ForecastMonth, ForecastPlannedItem } from "@/types/forecast";
+import { formatRecurrenceLabel } from "@/types/forecast";
 
 function riskStyles(risk: ForecastMonth["risk"]) {
-  if (risk === "negative") {
+  if (risk === "critical") {
     return {
       card: "border-destructive/50",
       amount: "text-destructive",
       badge: "bg-destructive/10 text-destructive",
-      label: "Negativo",
+      label: "Crítico",
+      healthy: false,
     };
   }
 
-  if (risk === "low") {
+  if (risk === "risk") {
     return {
-      card: "border-destructive/30",
-      amount: "text-destructive",
-      badge: "bg-destructive/10 text-destructive",
-      label: "Baixo",
+      card: "border-orange-500/40",
+      amount: "text-orange-500",
+      badge: "bg-orange-500/10 text-orange-600",
+      label: "Alto risco",
+      healthy: false,
+    };
+  }
+
+  if (risk === "attention") {
+    return {
+      card: "border-yellow-500/40",
+      amount: "text-yellow-600",
+      badge: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
+      label: "Atenção",
+      healthy: false,
     };
   }
 
@@ -60,7 +73,8 @@ function riskStyles(risk: ForecastMonth["risk"]) {
     card: "border-border",
     amount: "text-success",
     badge: "bg-success/10 text-success",
-    label: "Saudavel",
+    label: "Saudável",
+    healthy: true,
   };
 }
 
@@ -180,10 +194,10 @@ function PlannedItemRow({ item }: { item: ForecastPlannedItem }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate font-medium">{item.title}</span>
-          {item.recurrence === "monthly" ? (
+          {item.recurrence !== "once" ? (
             <span className="inline-flex items-center gap-1 rounded-3xl bg-background px-2 py-0.5 text-xs text-muted-foreground">
               <Repeat2 className="size-3" />
-              mensal
+              {formatRecurrenceLabel(item.recurrence, item.recurrenceInterval)}
             </span>
           ) : null}
           {item.isOverride ? (
@@ -204,7 +218,7 @@ function PlannedItemRow({ item }: { item: ForecastPlannedItem }) {
       >
         {formatCurrency(item.amount)}
       </div>
-      {item.recurrence === "monthly" ? (
+      {item.recurrence === "monthly" && item.recurrenceInterval === 1 ? (
         <EditMonthlyPlannedItemDialog item={item} />
       ) : null}
     </div>
@@ -245,7 +259,7 @@ export function ForecastSummary({ months }: { months: ForecastMonth[] }) {
                       styles.badge
                     )}
                   >
-                    {month.risk === "success" ? (
+                    {styles.healthy ? (
                       <Wallet className="size-3" />
                     ) : (
                       <AlertTriangle className="size-3" />
@@ -292,12 +306,65 @@ export function ForecastSummary({ months }: { months: ForecastMonth[] }) {
                 ) : null}
 
                 <div className="mt-4 border-t pt-4">
-                  <div className="text-xs text-muted-foreground">
-                    Saldo previsto
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Saldo do mês
+                      </div>
+                      <div
+                        className={cn(
+                          "mt-1 text-xl font-semibold",
+                          styles.amount
+                        )}
+                      >
+                        {formatCurrency(month.projectedBalance)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Saldo acumulado
+                      </div>
+                      <div
+                        className={cn(
+                          "mt-1 text-xl font-semibold",
+                          month.cumulativeBalance >= 0
+                            ? "text-foreground"
+                            : "text-destructive"
+                        )}
+                      >
+                        {formatCurrency(month.cumulativeBalance)}
+                      </div>
+                    </div>
                   </div>
-                  <div className={cn("mt-1 text-xl font-semibold", styles.amount)}>
-                    {formatCurrency(month.projectedBalance)}
-                  </div>
+                  {month.commitment !== null ? (
+                    <div className="mt-3">
+                      <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Comprometimento da renda</span>
+                        <span
+                          className={cn("font-medium", styles.badge.split(" ")[1])}
+                        >
+                          {Math.round(month.commitment * 100)}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-all",
+                            month.risk === "critical"
+                              ? "bg-destructive"
+                              : month.risk === "risk"
+                                ? "bg-orange-500"
+                                : month.risk === "attention"
+                                  ? "bg-yellow-500"
+                                  : "bg-success"
+                          )}
+                          style={{
+                            width: `${Math.min(100, Math.round(month.commitment * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );

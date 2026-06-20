@@ -49,13 +49,14 @@ export function FileDropzone({ onFile }: FileDropzoneProps) {
           Arraste o extrato aqui ou clique para selecionar
         </p>
         <p className="text-xs text-muted-foreground">
-          Formatos suportados: OFX e CSV (Nubank, Inter)
+          Formatos suportados: OFX, CSV (Nubank, Inter, PicPay) e PDF (Mercado
+          Pago)
         </p>
       </div>
       <input
         ref={inputRef}
         type="file"
-        accept=".ofx,.csv,text/csv,application/x-ofx"
+        accept=".ofx,.csv,.pdf,text/csv,application/x-ofx,application/pdf"
         className="hidden"
         onChange={(event) => {
           handleFiles(event.target.files);

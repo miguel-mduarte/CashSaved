@@ -18,6 +18,8 @@ export async function GET(request: Request) {
       } = await supabase.auth.getUser();
 
       if (user) {
+        // ignoreDuplicates: só preenche no primeiro login. Em logins seguintes
+        // o perfil existente é mantido, preservando nome/foto editados pelo usuário.
         const { error: profileError } = await supabase
           .from("profiles")
           .upsert(
@@ -26,7 +28,7 @@ export async function GET(request: Request) {
               full_name: user.user_metadata.full_name ?? null,
               avatar_url: user.user_metadata.avatar_url ?? null,
             },
-            { onConflict: "id" }
+            { onConflict: "id", ignoreDuplicates: true }
           );
 
         if (profileError) {

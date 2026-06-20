@@ -1,6 +1,6 @@
 import type { TransactionType } from "@/types/transaction";
 
-export const importFormats = ["csv", "ofx"] as const;
+export const importFormats = ["csv", "ofx", "pdf"] as const;
 export type ImportFormat = (typeof importFormats)[number];
 
 // Formato interno único produzido por todos os parsers.

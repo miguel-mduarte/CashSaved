@@ -8,8 +8,6 @@ import type {
   PlannedExpenseOverride,
 } from "@/types/forecast";
 
-const lowBalanceThreshold = 300;
-
 function toDateValue(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -58,10 +56,34 @@ function occursInMonth(entry: PlannedExpense, monthStart: Date) {
     return entry.expected_date.startsWith(key);
   }
 
-  const entryStartKey = entry.expected_date.slice(0, 7);
+  // Eventos anuais ocorrem no mesmo mês-do-ano da data prevista.
+  if (entry.recurrence === "yearly") {
+    const entryStart = dateFromValue(entry.expected_date);
+
+    if (monthStart.getMonth() !== entryStart.getMonth()) {
+      return false;
+    }
+
+    const entryStartKey = entry.expected_date.slice(0, 7);
+    const entryEndKey = entry.recurrence_end_date?.slice(0, 7);
+
+    return key >= entryStartKey && (!entryEndKey || key <= entryEndKey);
+  }
+
+  // Eventos mensais com intervalo: a cada N meses a partir da data de início.
+  const interval = entry.recurrence_interval ?? 1;
+  const entryStart = dateFromValue(entry.expected_date);
+  const monthsDiff =
+    (monthStart.getFullYear() - entryStart.getFullYear()) * 12 +
+    (monthStart.getMonth() - entryStart.getMonth());
+
+  if (monthsDiff < 0 || monthsDiff % interval !== 0) {
+    return false;
+  }
+
   const entryEndKey = entry.recurrence_end_date?.slice(0, 7);
 
-  return key >= entryStartKey && (!entryEndKey || key <= entryEndKey);
+  return !entryEndKey || key <= entryEndKey;
 }
 
 function overrideBySourceAndMonth(overrides: PlannedExpenseOverride[]) {
@@ -101,28 +123,40 @@ function plannedItemForMonth({
     amount: itemAmount,
     type: entry.type,
     recurrence: entry.recurrence,
+    recurrenceInterval: entry.recurrence_interval ?? 1,
     expectedDate: override?.expected_date || occurrenceDate(entry, monthStart),
     month: toDateValue(monthStart),
     isOverride: Boolean(override),
   };
 }
 
-function riskForBalance({
-  projectedBalance,
-  hasActivity,
+// Faixas de comprometimento da renda (Fase 4) + guarda de saldo acumulado negativo.
+function riskFor({
+  commitment,
+  cumulativeBalance,
 }: {
-  projectedBalance: number;
-  hasActivity: boolean;
+  commitment: number | null;
+  cumulativeBalance: number;
 }): ForecastRisk {
-  if (projectedBalance < 0) {
-    return "negative";
+  if (cumulativeBalance < 0) {
+    return "critical";
   }
 
-  if (hasActivity && projectedBalance < lowBalanceThreshold) {
-    return "low";
+  if (commitment !== null) {
+    if (commitment >= 0.9) {
+      return "critical";
+    }
+
+    if (commitment >= 0.75) {
+      return "risk";
+    }
+
+    if (commitment >= 0.5) {
+      return "attention";
+    }
   }
 
-  return "success";
+  return "healthy";
 }
 
 export function getForecastRange(months = 12, now = new Date()) {
@@ -141,11 +175,12 @@ export function buildForecast({
   transactions,
   plannedExpenses,
   plannedExpenseOverrides,
+  startingBalance = 0,
 }: ForecastInput): ForecastMonth[] {
   const range = getForecastRange();
   const overrides = overrideBySourceAndMonth(plannedExpenseOverrides);
 
-  return Array.from({ length: 12 }, (_, index) => {
+  const base = Array.from({ length: 12 }, (_, index) => {
     const start = new Date(
       range.start.getFullYear(),
       range.start.getMonth() + index,
@@ -182,11 +217,7 @@ export function buildForecast({
     const income = transactionIncome + plannedIncome;
     const expenses = transactionExpenses + plannedExpensesTotal;
     const projectedBalance = income - expenses;
-    const hasActivity =
-      transactionIncome > 0 ||
-      transactionExpenses > 0 ||
-      plannedIncome > 0 ||
-      plannedExpensesTotal > 0;
+    const commitment = income > 0 ? expenses / income : null;
 
     plannedItems.sort((first, second) =>
       first.expectedDate.localeCompare(second.expectedDate)
@@ -205,7 +236,23 @@ export function buildForecast({
       expenses,
       plannedItems,
       projectedBalance,
-      risk: riskForBalance({ projectedBalance, hasActivity }),
+      commitment,
+    };
+  });
+
+  // Segundo passo: acumula o saldo a partir do saldo atual das contas.
+  let running = startingBalance;
+
+  return base.map((month) => {
+    const monthStartingBalance = running;
+    const cumulativeBalance = running + month.projectedBalance;
+    running = cumulativeBalance;
+
+    return {
+      ...month,
+      startingBalance: monthStartingBalance,
+      cumulativeBalance,
+      risk: riskFor({ commitment: month.commitment, cumulativeBalance }),
     };
   });
 }

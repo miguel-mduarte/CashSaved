@@ -1,5 +1,7 @@
 import { parseInterCsv } from "@/lib/imports/parsers/inter";
+import { parseMercadoPagoPdf } from "@/lib/imports/parsers/mercado-pago";
 import { parseNubankCsv } from "@/lib/imports/parsers/nubank";
+import { parsePicpayCsv } from "@/lib/imports/parsers/picpay";
 import { parseOfx } from "@/lib/imports/parse-ofx";
 import type { ParseStatementResult, StatementDetection } from "@/types/import";
 
@@ -32,6 +34,15 @@ export function detectStatement(
     return { format: "csv", bank: "nubank" };
   }
 
+  if (lowerContent.includes("data,hora,tipo")) {
+    return { format: "csv", bank: "picpay" };
+  }
+
+  // PDF: o texto já foi extraído por extractPdfText antes de chegar aqui.
+  if (lowerContent.includes("detalhe dos movimentos")) {
+    return { format: "pdf", bank: "mercado-pago" };
+  }
+
   return null;
 }
 
@@ -52,7 +63,7 @@ export function parseStatement(
     return {
       ok: false,
       error:
-        "Não reconhecemos o formato deste arquivo. Suportamos OFX e CSV do Nubank e do Inter.",
+        "Não reconhecemos o formato deste arquivo. Suportamos OFX, CSV (Nubank, Inter, PicPay) e PDF do Mercado Pago.",
     };
   }
 
@@ -60,8 +71,12 @@ export function parseStatement(
 
   if (detection.format === "ofx") {
     transactions = parseOfx(content);
+  } else if (detection.bank === "mercado-pago") {
+    transactions = parseMercadoPagoPdf(content);
   } else if (detection.bank === "inter") {
     transactions = parseInterCsv(content);
+  } else if (detection.bank === "picpay") {
+    transactions = parsePicpayCsv(content);
   } else {
     transactions = parseNubankCsv(content);
   }
