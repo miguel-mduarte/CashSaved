@@ -1,14 +1,10 @@
 import { CreditCard, PiggyBank, TrendingDown, Wallet } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 import type { AccountsSummary as AccountsSummaryData } from "@/types/account";
 
-function SummaryCard({
+function SummaryStat({
   title,
   value,
   icon,
@@ -20,52 +16,51 @@ function SummaryCard({
   emphasis?: "negative";
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-sm text-muted-foreground">{title}</CardTitle>
-        <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-          {icon}
-        </div>
-      </CardHeader>
-      <CardContent>
-        <span
-          className={
-            emphasis === "negative"
-              ? "text-2xl font-semibold text-destructive"
-              : "text-2xl font-semibold"
-          }
+    <div className="flex items-center gap-3">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{title}</div>
+        <div
+          className={cn(
+            "truncate text-base font-semibold tabular-nums",
+            emphasis === "negative" && "text-destructive"
+          )}
         >
           {value}
-        </span>
-      </CardContent>
-    </Card>
+        </div>
+      </div>
+    </div>
   );
 }
 
 export function AccountsSummary({ summary }: { summary: AccountsSummaryData }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <SummaryCard
-        title="Saldo total"
-        value={formatCurrency(summary.totalBalance)}
-        icon={<Wallet className="size-4" />}
-        emphasis={summary.totalBalance < 0 ? "negative" : undefined}
-      />
-      <SummaryCard
-        title="Limite total"
-        value={formatCurrency(summary.totalLimit)}
-        icon={<CreditCard className="size-4" />}
-      />
-      <SummaryCard
-        title="Limite utilizado"
-        value={formatCurrency(summary.usedLimit)}
-        icon={<TrendingDown className="size-4" />}
-      />
-      <SummaryCard
-        title="Limite disponível"
-        value={formatCurrency(summary.availableLimit)}
-        icon={<PiggyBank className="size-4" />}
-      />
-    </div>
+    <Card>
+      <CardContent className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
+        <SummaryStat
+          title="Saldo total"
+          value={formatCurrency(summary.totalBalance)}
+          icon={<Wallet className="size-4" />}
+          emphasis={summary.totalBalance < 0 ? "negative" : undefined}
+        />
+        <SummaryStat
+          title="Limite total"
+          value={formatCurrency(summary.totalLimit)}
+          icon={<CreditCard className="size-4" />}
+        />
+        <SummaryStat
+          title="Limite utilizado"
+          value={formatCurrency(summary.usedLimit)}
+          icon={<TrendingDown className="size-4" />}
+        />
+        <SummaryStat
+          title="Limite disponível"
+          value={formatCurrency(summary.availableLimit)}
+          icon={<PiggyBank className="size-4" />}
+        />
+      </CardContent>
+    </Card>
   );
 }

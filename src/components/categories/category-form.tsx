@@ -19,14 +19,9 @@ import {
 } from "@/components/ui/select";
 import { categoryTypeLabels, categoryTypes } from "@/types/category";
 
-export function CategoryForm() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nova categoria</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form action={createCategory}>
+export function CategoryForm({ embedded = false }: { embedded?: boolean }) {
+  const formContent = (
+    <form action={createCategory}>
           <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="category-name">Nome</FieldLabel>
@@ -63,7 +58,18 @@ export function CategoryForm() {
             </Button>
           </FieldGroup>
         </form>
-      </CardContent>
+  );
+
+  if (embedded) {
+    return formContent;
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Nova categoria</CardTitle>
+      </CardHeader>
+      <CardContent>{formContent}</CardContent>
     </Card>
   );
 }

@@ -23,7 +23,7 @@ type InvestmentOverviewProps = {
   recentOperations: InvestmentTransaction[];
 };
 
-function MetricCard({
+function MetricStat({
   title,
   value,
   icon,
@@ -33,17 +33,17 @@ function MetricCard({
   icon: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-sm text-muted-foreground">{title}</CardTitle>
-        <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-          {icon}
+    <div className="flex items-center gap-3">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{title}</div>
+        <div className="truncate text-base font-semibold tabular-nums">
+          {value}
         </div>
-      </CardHeader>
-      <CardContent>
-        <span className="text-2xl font-semibold">{value}</span>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -114,23 +114,25 @@ export function InvestmentOverview({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <MetricCard
-          title="Valor investido"
-          value={formatCurrency(metrics.totalInvested)}
-          icon={<Coins className="size-4" />}
-        />
-        <MetricCard
-          title="Posições abertas"
-          value={String(metrics.holdingsCount)}
-          icon={<Layers3 className="size-4" />}
-        />
-        <MetricCard
-          title="Proventos registrados"
-          value={formatCurrency(metrics.totalIncome)}
-          icon={<HandCoins className="size-4" />}
-        />
-      </div>
+      <Card>
+        <CardContent className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-3">
+          <MetricStat
+            title="Valor investido"
+            value={formatCurrency(metrics.totalInvested)}
+            icon={<Coins className="size-4" />}
+          />
+          <MetricStat
+            title="Posições abertas"
+            value={String(metrics.holdingsCount)}
+            icon={<Layers3 className="size-4" />}
+          />
+          <MetricStat
+            title="Proventos registrados"
+            value={formatCurrency(metrics.totalIncome)}
+            icon={<HandCoins className="size-4" />}
+          />
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <HoldingsList holdings={metrics.holdings} />

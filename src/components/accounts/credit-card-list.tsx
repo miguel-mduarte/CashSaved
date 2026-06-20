@@ -3,22 +3,9 @@
 import {
   AlertTriangle,
   CreditCard as CreditCardIcon,
-  Pencil,
-  Trash2,
 } from "lucide-react";
 import { deleteCreditCard, updateCreditCard } from "@/actions/accounts";
 import { AccountColorSelect } from "@/components/accounts/account-color-select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,18 +13,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   Select,
   SelectContent,
@@ -83,42 +63,7 @@ function utilizationTone(ratio: number) {
   return { bar: "bg-success", text: "text-success", label: null };
 }
 
-function DeleteCreditCardButton({ card }: { card: CreditCard }) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="destructive"
-          size="icon-sm"
-          title="Excluir cartão"
-          aria-label={`Excluir ${card.name}`}
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Excluir cartão?</AlertDialogTitle>
-          <AlertDialogDescription>
-            O cartão “{card.name}” será removido permanentemente.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <form action={deleteCreditCard}>
-            <input type="hidden" name="id" value={card.id} />
-            <AlertDialogAction type="submit" className="bg-destructive">
-              Excluir
-            </AlertDialogAction>
-          </form>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-function EditCreditCardDialog({
+function EditCreditCardForm({
   card,
   accounts,
 }: {
@@ -126,151 +71,130 @@ function EditCreditCardDialog({
   accounts: Account[];
 }) {
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Editar cartão"
-          aria-label={`Editar ${card.name}`}
-        >
-          <Pencil className="size-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Editar cartão</DialogTitle>
-          <DialogDescription>
-            Atualize limites, datas e a fatura atual do cartão.
-          </DialogDescription>
-        </DialogHeader>
-        <form action={updateCreditCard}>
-          <input type="hidden" name="id" value={card.id} />
-          <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor={`card-name-${card.id}`}>Nome</FieldLabel>
-              <Input
-                id={`card-name-${card.id}`}
-                name="name"
-                defaultValue={card.name}
-                maxLength={80}
-                required
-              />
-            </Field>
+    <form action={updateCreditCard}>
+      <input type="hidden" name="id" value={card.id} />
+      <FieldGroup className="gap-5">
+        <Field>
+          <FieldLabel htmlFor={`card-name-${card.id}`}>Nome</FieldLabel>
+          <Input
+            id={`card-name-${card.id}`}
+            name="name"
+            defaultValue={card.name}
+            maxLength={80}
+            required
+          />
+        </Field>
 
-            <Field>
-              <FieldLabel>Conta vinculada</FieldLabel>
-              <Select name="account_id" defaultValue={card.account_id}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione a conta" />
-                </SelectTrigger>
-                <SelectContent>
-                  {accounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+        <Field>
+          <FieldLabel>Conta vinculada</FieldLabel>
+          <Select name="account_id" defaultValue={card.account_id}>
+            <SelectTrigger>
+              <SelectValue placeholder="Selecione a conta" />
+            </SelectTrigger>
+            <SelectContent>
+              {accounts.map((account) => (
+                <SelectItem key={account.id} value={account.id}>
+                  {account.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor={`card-bank-${card.id}`}>Banco</FieldLabel>
-                <Input
-                  id={`card-bank-${card.id}`}
-                  name="bank"
-                  defaultValue={card.bank ?? ""}
-                  maxLength={80}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Bandeira</FieldLabel>
-                <Select
-                  name="brand"
-                  defaultValue={(card.brand as CardBrand) ?? "visa"}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {cardBrands.map((brand) => (
-                      <SelectItem key={brand} value={brand}>
-                        {cardBrandLabels[brand]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`card-bank-${card.id}`}>Banco</FieldLabel>
+            <Input
+              id={`card-bank-${card.id}`}
+              name="bank"
+              defaultValue={card.bank ?? ""}
+              maxLength={80}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>Bandeira</FieldLabel>
+            <Select
+              name="brand"
+              defaultValue={(card.brand as CardBrand) ?? "visa"}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {cardBrands.map((brand) => (
+                  <SelectItem key={brand} value={brand}>
+                    {cardBrandLabels[brand]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor={`card-limit-${card.id}`}>
-                  Limite total
-                </FieldLabel>
-                <CurrencyInput
-                  id={`card-limit-${card.id}`}
-                  name="credit_limit"
-                  defaultValue={Number(card.credit_limit)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`card-used-${card.id}`}>
-                  Limite utilizado
-                </FieldLabel>
-                <CurrencyInput
-                  id={`card-used-${card.id}`}
-                  name="used_amount"
-                  defaultValue={Number(card.used_amount)}
-                />
-              </Field>
-            </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`card-limit-${card.id}`}>
+              Limite total
+            </FieldLabel>
+            <CurrencyInput
+              id={`card-limit-${card.id}`}
+              name="credit_limit"
+              defaultValue={Number(card.credit_limit)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`card-used-${card.id}`}>
+              Limite utilizado
+            </FieldLabel>
+            <CurrencyInput
+              id={`card-used-${card.id}`}
+              name="used_amount"
+              defaultValue={Number(card.used_amount)}
+            />
+          </Field>
+        </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor={`card-closing-${card.id}`}>
-                  Dia de fechamento
-                </FieldLabel>
-                <Input
-                  id={`card-closing-${card.id}`}
-                  name="closing_day"
-                  type="number"
-                  min="1"
-                  max="31"
-                  defaultValue={card.closing_day ?? ""}
-                  required
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`card-due-${card.id}`}>
-                  Dia de vencimento
-                </FieldLabel>
-                <Input
-                  id={`card-due-${card.id}`}
-                  name="due_day"
-                  type="number"
-                  min="1"
-                  max="31"
-                  defaultValue={card.due_day ?? ""}
-                  required
-                />
-              </Field>
-            </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`card-closing-${card.id}`}>
+              Dia de fechamento
+            </FieldLabel>
+            <Input
+              id={`card-closing-${card.id}`}
+              name="closing_day"
+              type="number"
+              min="1"
+              max="31"
+              defaultValue={card.closing_day ?? ""}
+              required
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`card-due-${card.id}`}>
+              Dia de vencimento
+            </FieldLabel>
+            <Input
+              id={`card-due-${card.id}`}
+              name="due_day"
+              type="number"
+              min="1"
+              max="31"
+              defaultValue={card.due_day ?? ""}
+              required
+            />
+          </Field>
+        </div>
 
-            <Field>
-              <FieldLabel>Cor</FieldLabel>
-              <AccountColorSelect defaultValue={card.color} />
-            </Field>
+        <Field>
+          <FieldLabel>Cor</FieldLabel>
+          <AccountColorSelect defaultValue={card.color} />
+        </Field>
 
-            <DialogFooter>
-              <Button type="submit">Salvar alterações</Button>
-            </DialogFooter>
-          </FieldGroup>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <DialogFooter>
+          <Button type="submit">Salvar alterações</Button>
+        </DialogFooter>
+      </FieldGroup>
+    </form>
   );
 }
 
@@ -313,8 +237,7 @@ export function CreditCardList({
                     <span
                       className="mt-0.5 size-9 shrink-0 rounded-full"
                       style={{
-                        backgroundColor:
-                          card.color ?? "var(--muted-foreground)",
+                        backgroundColor: card.color ?? "var(--muted-foreground)",
                       }}
                       aria-hidden
                     />
@@ -330,10 +253,19 @@ export function CreditCardList({
                           .join(" · ")}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <EditCreditCardDialog card={card} accounts={accounts} />
-                      <DeleteCreditCardButton card={card} />
-                    </div>
+                    <RowActions
+                      key={card.updated_at}
+                      menuLabel={`Ações de ${card.name}`}
+                      editTitle="Editar cartão"
+                      editDescription="Atualize limites, datas e a fatura atual do cartão."
+                      editForm={
+                        <EditCreditCardForm card={card} accounts={accounts} />
+                      }
+                      deleteTitle="Excluir cartão?"
+                      deleteDescription={`O cartão “${card.name}” será removido permanentemente.`}
+                      deleteAction={deleteCreditCard}
+                      deleteId={card.id}
+                    />
                   </div>
 
                   <div className="mt-4 flex items-end justify-between gap-3 text-sm">

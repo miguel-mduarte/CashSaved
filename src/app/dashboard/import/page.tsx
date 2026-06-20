@@ -4,6 +4,7 @@ import {
   ImportPage,
   type CategoryHistoryItem,
 } from "@/components/imports/import-page";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { createClient } from "@/lib/supabase/server";
 import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
@@ -76,7 +77,7 @@ export default async function ImportRoutePage({
     params?.status && !success ? statusMessages[params.status] : undefined;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
           Importar extratos
@@ -88,20 +89,16 @@ export default async function ImportRoutePage({
       </div>
 
       {success ? (
-        <div className="rounded-3xl border border-success/40 bg-success/5 px-4 py-3 text-sm text-success">
+        <StatusBanner variant="success">
           {importedCount} transação(ões) importada(s) com sucesso.{" "}
           <Link href="/dashboard/transactions" className="underline">
             Ver transações
           </Link>
           .
-        </div>
+        </StatusBanner>
       ) : null}
 
-      {errorMessage ? (
-        <div className="rounded-3xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          {errorMessage}
-        </div>
-      ) : null}
+      <StatusBanner message={errorMessage} />
 
       <ImportPage
         categories={categories}

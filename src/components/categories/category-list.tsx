@@ -1,40 +1,19 @@
 "use client";
 
-import { Pencil, Tags, Trash2 } from "lucide-react";
-import {
-  deleteCategory,
-  updateCategory,
-} from "@/actions/categories";
+import { Tags } from "lucide-react";
+import { deleteCategory, updateCategory } from "@/actions/categories";
 import { CategoryColorSelect } from "@/components/categories/category-color-select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   Select,
   SelectContent,
@@ -49,103 +28,45 @@ import {
   type Category,
 } from "@/types/category";
 
-function DeleteCategoryButton({ category }: { category: Category }) {
+function EditCategoryForm({ category }: { category: Category }) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="destructive"
-          size="icon-sm"
-          title="Excluir categoria"
-          aria-label={`Excluir ${category.name}`}
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Excluir categoria?</AlertDialogTitle>
-          <AlertDialogDescription>
-            As transações de “{category.name}” ficarão sem categoria.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <form action={deleteCategory}>
-            <input type="hidden" name="id" value={category.id} />
-            <AlertDialogAction type="submit" className="bg-destructive">
-              Excluir
-            </AlertDialogAction>
-          </form>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-function EditCategoryDialog({ category }: { category: Category }) {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Editar categoria"
-          aria-label={`Editar ${category.name}`}
-        >
-          <Pencil className="size-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Editar categoria</DialogTitle>
-          <DialogDescription>
-            Atualize o nome e a cor usados nos relatórios.
-          </DialogDescription>
-        </DialogHeader>
-        <form action={updateCategory}>
-          <input type="hidden" name="id" value={category.id} />
-          <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor={`category-name-${category.id}`}>
-                Nome
-              </FieldLabel>
-              <Input
-                id={`category-name-${category.id}`}
-                name="name"
-                defaultValue={category.name}
-                maxLength={60}
-                required
-              />
-            </Field>
-            <Field>
-              <FieldLabel>Tipo</FieldLabel>
-              <Select name="type" defaultValue={category.type}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categoryTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {categoryTypeLabels[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>Cor</FieldLabel>
-              <CategoryColorSelect defaultValue={category.color} />
-            </Field>
-            <DialogFooter>
-              <Button type="submit">Salvar alterações</Button>
-            </DialogFooter>
-          </FieldGroup>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form action={updateCategory}>
+      <input type="hidden" name="id" value={category.id} />
+      <FieldGroup className="gap-5">
+        <Field>
+          <FieldLabel htmlFor={`category-name-${category.id}`}>Nome</FieldLabel>
+          <Input
+            id={`category-name-${category.id}`}
+            name="name"
+            defaultValue={category.name}
+            maxLength={60}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel>Tipo</FieldLabel>
+          <Select name="type" defaultValue={category.type}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {categoryTypes.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {categoryTypeLabels[type]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field>
+          <FieldLabel>Cor</FieldLabel>
+          <CategoryColorSelect defaultValue={category.color} />
+        </Field>
+        <DialogFooter>
+          <Button type="submit">Salvar alterações</Button>
+        </DialogFooter>
+      </FieldGroup>
+    </form>
   );
 }
 
@@ -191,10 +112,17 @@ export function CategoryList({ categories }: { categories: Category[] }) {
                     {categoryTypeLabels[category.type]}
                   </span>
                 </div>
-                <div className="flex items-center gap-1">
-                  <EditCategoryDialog category={category} />
-                  <DeleteCategoryButton category={category} />
-                </div>
+                <RowActions
+                  key={category.updated_at}
+                  menuLabel={`Ações de ${category.name}`}
+                  editTitle="Editar categoria"
+                  editDescription="Atualize o nome e a cor usados nos relatórios."
+                  editForm={<EditCategoryForm category={category} />}
+                  deleteTitle="Excluir categoria?"
+                  deleteDescription={`As transações de “${category.name}” ficarão sem categoria.`}
+                  deleteAction={deleteCategory}
+                  deleteId={category.id}
+                />
               </div>
             ))}
           </div>

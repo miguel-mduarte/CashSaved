@@ -1,19 +1,8 @@
 "use client";
 
-import { Landmark, Pencil, Trash2 } from "lucide-react";
+import { Landmark } from "lucide-react";
 import { deleteAccount, updateAccount } from "@/actions/accounts";
 import { AccountColorSelect } from "@/components/accounts/account-color-select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -21,18 +10,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
+import { RowActions } from "@/components/ui/row-actions";
 import {
   Select,
   SelectContent,
@@ -47,132 +29,72 @@ import {
   type Account,
 } from "@/types/account";
 
-function DeleteAccountButton({ account }: { account: Account }) {
+function EditAccountForm({ account }: { account: Account }) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="destructive"
-          size="icon-sm"
-          title="Excluir conta"
-          aria-label={`Excluir ${account.name}`}
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Excluir conta?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A conta “{account.name}” será removida permanentemente.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <form action={deleteAccount}>
-            <input type="hidden" name="id" value={account.id} />
-            <AlertDialogAction type="submit" className="bg-destructive">
-              Excluir
-            </AlertDialogAction>
-          </form>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
+    <form action={updateAccount}>
+      <input type="hidden" name="id" value={account.id} />
+      <FieldGroup className="gap-5">
+        <Field>
+          <FieldLabel htmlFor={`account-name-${account.id}`}>Nome</FieldLabel>
+          <Input
+            id={`account-name-${account.id}`}
+            name="name"
+            defaultValue={account.name}
+            maxLength={80}
+            required
+          />
+        </Field>
 
-function EditAccountDialog({ account }: { account: Account }) {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Editar conta"
-          aria-label={`Editar ${account.name}`}
-        >
-          <Pencil className="size-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Editar conta</DialogTitle>
-          <DialogDescription>
-            Atualize os dados e o saldo inicial da conta.
-          </DialogDescription>
-        </DialogHeader>
-        <form action={updateAccount}>
-          <input type="hidden" name="id" value={account.id} />
-          <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor={`account-name-${account.id}`}>
-                Nome
-              </FieldLabel>
-              <Input
-                id={`account-name-${account.id}`}
-                name="name"
-                defaultValue={account.name}
-                maxLength={80}
-                required
-              />
-            </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`account-bank-${account.id}`}>Banco</FieldLabel>
+            <Input
+              id={`account-bank-${account.id}`}
+              name="bank"
+              defaultValue={account.bank ?? ""}
+              maxLength={80}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>Tipo</FieldLabel>
+            <Select name="type" defaultValue={account.type}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {accountTypes.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {accountTypeLabels[type]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor={`account-bank-${account.id}`}>
-                  Banco
-                </FieldLabel>
-                <Input
-                  id={`account-bank-${account.id}`}
-                  name="bank"
-                  defaultValue={account.bank ?? ""}
-                  maxLength={80}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Tipo</FieldLabel>
-                <Select name="type" defaultValue={account.type}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accountTypes.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {accountTypeLabels[type]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`account-balance-${account.id}`}>
+              Saldo inicial
+            </FieldLabel>
+            <CurrencyInput
+              id={`account-balance-${account.id}`}
+              name="initial_balance"
+              allowNegative
+              defaultValue={Number(account.initial_balance)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>Cor</FieldLabel>
+            <AccountColorSelect defaultValue={account.color} />
+          </Field>
+        </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor={`account-balance-${account.id}`}>
-                  Saldo inicial
-                </FieldLabel>
-                <CurrencyInput
-                  id={`account-balance-${account.id}`}
-                  name="initial_balance"
-                  allowNegative
-                  defaultValue={Number(account.initial_balance)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Cor</FieldLabel>
-                <AccountColorSelect defaultValue={account.color} />
-              </Field>
-            </div>
-
-            <DialogFooter>
-              <Button type="submit">Salvar alterações</Button>
-            </DialogFooter>
-          </FieldGroup>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <DialogFooter>
+          <Button type="submit">Salvar alterações</Button>
+        </DialogFooter>
+      </FieldGroup>
+    </form>
   );
 }
 
@@ -204,8 +126,7 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
                   <span
                     className="size-9 shrink-0 rounded-full"
                     style={{
-                      backgroundColor:
-                        account.color ?? "var(--muted-foreground)",
+                      backgroundColor: account.color ?? "var(--muted-foreground)",
                     }}
                     aria-hidden
                   />
@@ -229,10 +150,17 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
                     </div>
                     <div className="text-xs text-muted-foreground">Saldo</div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <EditAccountDialog account={account} />
-                    <DeleteAccountButton account={account} />
-                  </div>
+                  <RowActions
+                    key={account.updated_at}
+                    menuLabel={`Ações de ${account.name}`}
+                    editTitle="Editar conta"
+                    editDescription="Atualize os dados e o saldo inicial da conta."
+                    editForm={<EditAccountForm account={account} />}
+                    deleteTitle="Excluir conta?"
+                    deleteDescription={`A conta “${account.name}” será removida permanentemente.`}
+                    deleteAction={deleteAccount}
+                    deleteId={account.id}
+                  />
                 </div>
               );
             })}

@@ -1,9 +1,13 @@
+import Link from "next/link";
+import { CalendarPlus, Calculator } from "lucide-react";
 import { ForecastInsights } from "@/components/forecast/forecast-insights";
 import { ForecastSummary } from "@/components/forecast/forecast-summary";
 import { ForecastTimeline } from "@/components/forecast/forecast-timeline";
-import { InstallmentSimulator } from "@/components/forecast/installment-simulator";
 import { PlannedExpenseForm } from "@/components/forecast/planned-expense-form";
 import { PlannedExpensesList } from "@/components/forecast/planned-expenses-list";
+import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { StatusBanner } from "@/components/ui/status-banner";
 import type { ForecastMonth, PlannedExpense } from "@/types/forecast";
 
 type ForecastPageProps = {
@@ -16,37 +20,49 @@ type ForecastPageProps = {
 export function ForecastPage({
   months,
   plannedExpenses,
-  startingBalance,
   statusMessage,
 }: ForecastPageProps) {
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Previsão financeira
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Visualize os próximos meses considerando transações, receitas
-          previstas e despesas planejadas.
-        </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Previsão financeira
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Visualize os próximos meses considerando transações, receitas
+            previstas e despesas planejadas.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FormDialog
+            title="Novo planejamento"
+            description="Cadastre uma receita prevista ou despesa planejada."
+            trigger={
+              <Button>
+                <CalendarPlus className="size-4" />
+                Novo planejamento
+              </Button>
+            }
+          >
+            <PlannedExpenseForm embedded />
+          </FormDialog>
+          <Button asChild variant="outline">
+            <Link href="/dashboard/simulator">
+              <Calculator className="size-4" />
+              Simulador
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      {statusMessage ? (
-        <div className="rounded-3xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          {statusMessage}
-        </div>
-      ) : null}
+      <StatusBanner message={statusMessage} />
 
       <ForecastInsights months={months} />
 
       <ForecastTimeline months={months} />
 
-      <InstallmentSimulator months={months} startingBalance={startingBalance} />
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <PlannedExpenseForm />
-        <PlannedExpensesList plannedExpenses={plannedExpenses} />
-      </div>
+      <PlannedExpensesList plannedExpenses={plannedExpenses} />
 
       <ForecastSummary months={months} />
     </div>

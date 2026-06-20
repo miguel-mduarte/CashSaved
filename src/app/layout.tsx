@@ -36,10 +36,10 @@ export default function RootLayout({
       className={cn("font-sans", figtree.variable)}
       suppressHydrationWarning
     >
-      <head>
+      <body>
         <ThemeScript />
-      </head>
-      <body>{children}</body>
+        {children}
+      </body>
     </html>
   );
 }

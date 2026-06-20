@@ -1,5 +1,6 @@
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
+import { BottomNav } from "./bottom-nav";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -24,8 +25,12 @@ export function DashboardShell({ children, user }: DashboardShellProps) {
           avatarUrl={user.avatarUrl}
           createdAt={user.createdAt}
         />
-        <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        {/* pb extra no mobile para o conteúdo não ficar atrás da bottom tab bar */}
+        <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6 lg:p-8 lg:pb-8">
+          {children}
+        </main>
       </div>
+      <BottomNav />
     </div>
   );
 }

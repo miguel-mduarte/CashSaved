@@ -1,6 +1,7 @@
 import { riskFor } from "@/lib/forecast-engine";
 import type { ForecastMonth, ForecastRisk } from "@/types/forecast";
 import type {
+  BetterStartMonth,
   InstallmentComparison,
   InstallmentScenario,
   SimulatedMonth,
@@ -221,6 +222,14 @@ export function compareInstallmentScenarios({
   );
 
   const feasible = scenarios.filter((scenario) => scenario.feasible);
+  const healthyNow = feasible.filter(
+    (scenario) => riskRank[scenario.worstRisk] <= riskRank.healthy
+  );
+  // Uma opção é "segura" se mantém o saldo positivo e não piora o risco além do
+  // que a previsão já tem sem a compra (a linha de base raramente é 100% saudável).
+  const hasSafeOption = scenarios.some((scenario) =>
+    isSafeScenario(scenario, baselineWorstRisk)
+  );
 
   let recommended: InstallmentScenario;
   let kind: Parameters<typeof describeRecommendation>[1];
@@ -232,23 +241,20 @@ export function compareInstallmentScenarios({
     );
     kind = "infeasible";
   } else {
-    const healthy = feasible.filter(
-      (scenario) => riskRank[scenario.worstRisk] <= riskRank.healthy
-    );
     const acceptable = feasible.filter(
       (scenario) => riskRank[scenario.worstRisk] <= riskRank.attention
     );
-    const pool = healthy.length
-      ? healthy
+    const pool = healthyNow.length
+      ? healthyNow
       : acceptable.length
         ? acceptable
         : feasible;
 
     recommended = fewestInstallments(pool);
 
-    if (healthy.length && recommended.installments === 1) {
+    if (healthyNow.length && recommended.installments === 1) {
       kind = "cash";
-    } else if (healthy.length) {
+    } else if (healthyNow.length) {
       kind = "healthy";
     } else if (acceptable.length) {
       kind = "attention";
@@ -257,10 +263,88 @@ export function compareInstallmentScenarios({
     }
   }
 
+  // Se nenhuma opção começando na data escolhida é segura, procurar o mês mais
+  // próximo à frente que tenha uma — vale para parcelado e à vista.
+  const betterStartMonth = hasSafeOption
+    ? null
+    : findBetterStartMonth({
+        baseMonths,
+        startingBalance,
+        totalAmount,
+        options,
+        afterKey: purchaseDate.slice(0, 7),
+        baselineWorstRisk,
+      });
+
   return {
     scenarios,
     recommended,
     reason: describeRecommendation(recommended, kind),
     baselineWorstRisk,
+    hasSafeOption,
+    betterStartMonth,
   };
+}
+
+// Mantém o saldo positivo e não agrava o risco além do que a previsão já tem.
+function isSafeScenario(
+  scenario: InstallmentScenario,
+  baselineWorstRisk: ForecastRisk
+) {
+  return (
+    scenario.feasible &&
+    riskRank[scenario.worstRisk] <= riskRank[baselineWorstRisk]
+  );
+}
+
+type FindBetterStartInput = {
+  baseMonths: ForecastMonth[];
+  startingBalance: number;
+  totalAmount: number;
+  options: number[];
+  // Avaliar apenas meses estritamente após esta chave "YYYY-MM".
+  afterKey: string;
+  baselineWorstRisk: ForecastRisk;
+};
+
+// Caminha os meses do horizonte à frente da data escolhida e retorna o primeiro
+// em que alguma opção (à vista ou parcelada) é segura (não piora a previsão).
+function findBetterStartMonth({
+  baseMonths,
+  startingBalance,
+  totalAmount,
+  options,
+  afterKey,
+  baselineWorstRisk,
+}: FindBetterStartInput): BetterStartMonth | null {
+  for (let index = 0; index < baseMonths.length; index += 1) {
+    const month = baseMonths[index];
+
+    if (month.key <= afterKey) {
+      continue;
+    }
+
+    const safe = options
+      .map((installments) =>
+        simulateInstallment({
+          baseMonths,
+          startingBalance,
+          totalAmount,
+          installments,
+          purchaseDate: `${month.key}-01`,
+        })
+      )
+      .filter((scenario) => isSafeScenario(scenario, baselineWorstRisk));
+
+    if (safe.length) {
+      return {
+        monthKey: month.key,
+        label: month.label,
+        monthIndex: index,
+        recommended: fewestInstallments(safe),
+      };
+    }
+  }
+
+  return null;
 }

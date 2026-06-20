@@ -1,29 +1,42 @@
 import { TrendingDown, TrendingUp } from "lucide-react";
 import {
   Card,
+  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { DeleteTransactionButton } from "@/components/transactions/delete-transaction-button";
-import { EditTransactionDialog } from "@/components/transactions/edit-transaction-dialog";
+import { deleteTransaction } from "@/actions/transactions";
+import { EditTransactionForm } from "@/components/transactions/edit-transaction-form";
+import { TransactionFilterButton } from "@/components/transactions/transaction-filter-button";
+import { RowActions } from "@/components/ui/row-actions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
-import type { Transaction } from "@/types/transaction";
+import type {
+  Transaction,
+  TransactionFilterType,
+} from "@/types/transaction";
 
 export function TransactionList({
   transactions,
   categories,
   accounts,
   cards,
+  filterType,
+  from,
+  to,
 }: {
   transactions: Transaction[];
   categories: Category[];
   accounts: Account[];
   cards: CreditCard[];
+  filterType: TransactionFilterType;
+  from: string;
+  to: string;
 }) {
+  const hasActiveFilters = filterType !== "all" || Boolean(from) || Boolean(to);
   const categoryById = new Map(
     categories.map((category) => [category.id, category])
   );
@@ -33,7 +46,15 @@ export function TransactionList({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Transações recentes</CardTitle>
+        <CardTitle>Todas as transações</CardTitle>
+        <CardAction>
+          <TransactionFilterButton
+            type={filterType}
+            from={from}
+            to={to}
+            active={hasActiveFilters}
+          />
+        </CardAction>
       </CardHeader>
       <CardContent>
         {transactions.length === 0 ? (
@@ -107,15 +128,23 @@ export function TransactionList({
                       {isIncome ? "+" : "-"}
                       {formatCurrency(transaction.amount)}
                     </div>
-                    <EditTransactionDialog
-                      transaction={transaction}
-                      categories={categories}
-                      accounts={accounts}
-                      cards={cards}
-                    />
-                    <DeleteTransactionButton
-                      id={transaction.id}
-                      title={transaction.title}
+                    <RowActions
+                      key={transaction.updated_at}
+                      menuLabel={`Ações de ${transaction.title}`}
+                      editTitle="Editar transação"
+                      editDescription="Atualize os dados financeiros deste lançamento."
+                      editForm={
+                        <EditTransactionForm
+                          transaction={transaction}
+                          categories={categories}
+                          accounts={accounts}
+                          cards={cards}
+                        />
+                      }
+                      deleteTitle="Excluir transação?"
+                      deleteDescription={`“${transaction.title}” será removida permanentemente.`}
+                      deleteAction={deleteTransaction}
+                      deleteId={transaction.id}
                     />
                   </div>
                 </div>

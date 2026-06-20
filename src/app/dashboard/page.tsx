@@ -10,6 +10,8 @@ import {
 import { formatMonth } from "@/lib/formatters";
 import { createClient } from "@/lib/supabase/server";
 import type { Transaction } from "@/types/transaction";
+import type { Category as FormCategory } from "@/types/category";
+import type { Account, CreditCard } from "@/types/account";
 
 function parseMonthParam(month?: string | string[]) {
   const value = Array.isArray(month) ? month[0] : month;
@@ -66,6 +68,9 @@ export default async function DashboardPage({
     previousMonthlyTransactionsResult,
     recentTransactionsResult,
     categoriesResult,
+    formCategoriesResult,
+    accountsResult,
+    cardsResult,
   ] = await Promise.all([
     supabase
       .from("transactions")
@@ -100,6 +105,25 @@ export default async function DashboardPage({
       .from("categories")
       .select("id, name, color")
       .eq("user_id", user.id),
+    supabase
+      .from("categories")
+      .select("id, user_id, name, color, type, created_at, updated_at")
+      .eq("user_id", user.id)
+      .order("name"),
+    supabase
+      .from("accounts")
+      .select(
+        "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .order("name"),
+    supabase
+      .from("credit_cards")
+      .select(
+        "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at"
+      )
+      .eq("user_id", user.id)
+      .order("name"),
   ]);
 
   const monthlyTransactions = (monthlyTransactionsResult.data ??
@@ -110,6 +134,9 @@ export default async function DashboardPage({
   const recentTransactions = (recentTransactionsResult.data ??
     []) as Transaction[];
   const categories = (categoriesResult.data ?? []) as Category[];
+  const formCategories = (formCategoriesResult.data ?? []) as FormCategory[];
+  const accounts = (accountsResult.data ?? []) as Account[];
+  const cards = (cardsResult.data ?? []) as CreditCard[];
   const metrics = calculateFinancialMetrics({
     transactions: monthlyTransactions,
     categories,
@@ -152,6 +179,9 @@ export default async function DashboardPage({
         nextMonth={nextMonth}
         comparison={comparison}
         recentTransactions={recentTransactions}
+        formCategories={formCategories}
+        accounts={accounts}
+        cards={cards}
       />
     </div>
   );

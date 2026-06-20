@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Tags, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { TransactionFilters } from "@/components/transactions/transaction-filters";
-import { TransactionForm } from "@/components/transactions/transaction-form";
+import { NewTransactionDialog } from "@/components/transactions/new-transaction-dialog";
 import { TransactionList } from "@/components/transactions/transaction-list";
+import { Button } from "@/components/ui/button";
+import { StatusBanner } from "@/components/ui/status-banner";
 import {
   type Transaction,
   type TransactionFilterType,
@@ -34,32 +37,14 @@ function normalizeDateFilter(value: string | undefined) {
   return value;
 }
 
-function StatusMessage({ status }: { status?: string }) {
-  if (!status) {
-    return null;
-  }
-
-  const messages: Record<string, string> = {
-    created: "Transação adicionada com sucesso.",
-    updated: "Transação atualizada com sucesso.",
-    deleted: "Transação excluída com sucesso.",
-    invalid: "Revise os campos e tente novamente.",
-    "not-found": "Transação não encontrada.",
-    error: "Não foi possível concluir a operação agora.",
-  };
-
-  const message = messages[status];
-
-  if (!message) {
-    return null;
-  }
-
-  return (
-    <div className="rounded-3xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-      {message}
-    </div>
-  );
-}
+const statusMessages: Record<string, string> = {
+  created: "Transação adicionada com sucesso.",
+  updated: "Transação atualizada com sucesso.",
+  deleted: "Transação excluída com sucesso.",
+  invalid: "Revise os campos e tente novamente.",
+  "not-found": "Transação não encontrada.",
+  error: "Não foi possível concluir a operação agora.",
+};
 
 export default async function TransactionsPage({
   searchParams,
@@ -131,30 +116,48 @@ export default async function TransactionsPage({
   const cards = (cardsResult.data ?? []) as CreditCard[];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Transações</h1>
-        <p className="text-sm text-muted-foreground">
-          Registre receitas e despesas do seu fluxo financeiro.
-        </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Transações</h1>
+          <p className="text-sm text-muted-foreground">
+            Registre receitas e despesas do seu fluxo financeiro.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <NewTransactionDialog
+            categories={categories}
+            accounts={accounts}
+            cards={cards}
+          />
+          <Button asChild variant="outline">
+            <Link href="/dashboard/import">
+              <Upload className="size-4" />
+              Importar
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/dashboard/categories">
+              <Tags className="size-4" />
+              Categorias
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      <StatusMessage status={params?.status} />
-      <TransactionFilters type={selectedType} from={from} to={to} />
+      <StatusBanner
+        message={params?.status ? statusMessages[params.status] : undefined}
+      />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,420px)_1fr]">
-        <TransactionForm
-          categories={categories}
-          accounts={accounts}
-          cards={cards}
-        />
-        <TransactionList
-          transactions={transactions}
-          categories={categories}
-          accounts={accounts}
-          cards={cards}
-        />
-      </div>
+      <TransactionList
+        transactions={transactions}
+        categories={categories}
+        accounts={accounts}
+        cards={cards}
+        filterType={selectedType}
+        from={from}
+        to={to}
+      />
     </div>
   );
 }

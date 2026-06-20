@@ -143,15 +143,16 @@ export function riskFor({
   }
 
   if (commitment !== null) {
-    if (commitment >= 0.9) {
+    // Faixa tolerante: só alerta quando o aperto é real.
+    if (commitment > 1.1) {
       return "critical";
     }
 
-    if (commitment >= 0.75) {
+    if (commitment >= 0.95) {
       return "risk";
     }
 
-    if (commitment >= 0.5) {
+    if (commitment >= 0.8) {
       return "attention";
     }
   }
