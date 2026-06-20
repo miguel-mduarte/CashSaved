@@ -21,6 +21,7 @@ import {
   suggestCategoryName,
 } from "@/lib/imports/categorize";
 import { parseStatement } from "@/lib/imports/detect-bank";
+import { extractPdfText } from "@/lib/imports/parse-pdf";
 import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
 
@@ -98,7 +99,22 @@ export function ImportPage({
   async function handleFile(file: File) {
     setError(null);
 
-    const content = await file.text();
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+
+    let content: string;
+
+    try {
+      // PDF é binário: extraímos o texto no navegador antes de detectar o banco.
+      content = isPdf ? await extractPdfText(file) : await file.text();
+    } catch (cause) {
+      console.error("Failed to read statement file", cause);
+      setRows(null);
+      setError("Não foi possível ler este arquivo. Confira se ele não está protegido ou corrompido.");
+      return;
+    }
+
     const result = parseStatement(file.name, content);
 
     if (!result.ok) {
