@@ -34,12 +34,12 @@ export function ForecastPage({
             previstas e despesas planejadas.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full gap-2 sm:w-auto">
           <FormDialog
             title="Novo planejamento"
             description="Cadastre uma receita prevista ou despesa planejada."
             trigger={
-              <Button>
+              <Button className="flex-[2] sm:flex-none">
                 <CalendarPlus className="size-4" />
                 Novo planejamento
               </Button>
@@ -47,7 +47,7 @@ export function ForecastPage({
           >
             <PlannedExpenseForm embedded />
           </FormDialog>
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="flex-[1] sm:flex-none">
             <Link href="/dashboard/simulator">
               <Calculator className="size-4" />
               Simulador

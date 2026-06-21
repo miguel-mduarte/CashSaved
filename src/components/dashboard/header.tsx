@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { CashSavedIcon } from "@/components/brand/cashsaved-icon";
+import { MobileHeaderNav } from "./mobile-header-nav";
 import { UserMenu } from "./user-menu";
 
 interface HeaderProps {
@@ -19,12 +18,7 @@ export function Header({
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur md:px-6">
-      {/* Brand no mobile (a sidebar do desktop já exibe a marca). A navegação
-          mobile fica na bottom tab bar, não mais em um menu hambúrguer. */}
-      <Link href="/dashboard" className="flex items-center gap-2 md:hidden">
-        <CashSavedIcon className="text-primary" />
-        <span className="font-semibold tracking-tight">CashSaved</span>
-      </Link>
+      <MobileHeaderNav />
       <div className="ml-auto flex items-center gap-2">
         <UserMenu
           userId={userId}

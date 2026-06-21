@@ -8,7 +8,7 @@ export function SidebarBrand() {
       className="flex h-16 items-center gap-2 border-b px-6"
     >
       <CashSavedIcon className="text-primary" />
-      <span className="font-semibold tracking-tight">CashSaved</span>
+      <span className="font-semibold tracking-tight">Ponk</span>
     </Link>
   );
 }

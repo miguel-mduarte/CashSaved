@@ -28,23 +28,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 type RowActionsProps = {
-  // Rótulo acessível do gatilho (ex.: "Ações de Mercado").
   menuLabel: string;
   editTitle: string;
   editDescription?: string;
-  // Formulário de edição (com seus campos e botão de submit). Renderizado
-  // dentro do Dialog. Dica: passe `key={entity.updated_at}` no RowActions para
-  // que o Dialog feche ao concluir a edição (a action revalida e remonta).
-  editForm: React.ReactNode;
+  // Aceita ReactNode (legado) ou função render-prop que recebe `onClose` para
+  // fechar o diálogo de edição imediatamente (usado pelo Optimistic UI).
+  editForm: React.ReactNode | ((onClose: () => void) => React.ReactNode);
   deleteTitle: string;
   deleteDescription: React.ReactNode;
-  deleteAction: (formData: FormData) => void | Promise<void>;
-  deleteId: string;
+  // `onDelete` tem prioridade: fecha o diálogo e chama o handler optimistic.
+  // Quando ausente, usa o fluxo legado com form + action.
+  onDelete?: () => void;
+  deleteAction?: (formData: FormData) => void | Promise<void>;
+  deleteId?: string;
   deleteConfirmLabel?: string;
 };
 
-// Menu "três pontos" padrão para ações de linha: substitui os botões soltos de
-// editar/excluir. Edição abre um Dialog; exclusão abre um AlertDialog.
 export function RowActions({
   menuLabel,
   editTitle,
@@ -52,12 +51,18 @@ export function RowActions({
   editForm,
   deleteTitle,
   deleteDescription,
+  onDelete,
   deleteAction,
   deleteId,
   deleteConfirmLabel = "Excluir",
 }: RowActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const resolvedEditForm =
+    typeof editForm === "function"
+      ? editForm(() => setEditOpen(false))
+      : editForm;
 
   return (
     <>
@@ -95,7 +100,7 @@ export function RowActions({
               <DialogDescription>{editDescription}</DialogDescription>
             ) : null}
           </DialogHeader>
-          {editForm}
+          {resolvedEditForm}
         </DialogContent>
       </Dialog>
 
@@ -107,12 +112,24 @@ export function RowActions({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <form action={deleteAction}>
-              <input type="hidden" name="id" value={deleteId} />
-              <AlertDialogAction type="submit" className="bg-destructive">
+            {onDelete ? (
+              <AlertDialogAction
+                className="bg-destructive"
+                onClick={() => {
+                  setDeleteOpen(false);
+                  onDelete();
+                }}
+              >
                 {deleteConfirmLabel}
               </AlertDialogAction>
-            </form>
+            ) : (
+              <form action={deleteAction} className="contents">
+                <input type="hidden" name="id" value={deleteId} />
+                <AlertDialogAction type="submit" className="bg-destructive">
+                  {deleteConfirmLabel}
+                </AlertDialogAction>
+              </form>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

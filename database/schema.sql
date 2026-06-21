@@ -63,6 +63,10 @@ create table transactions (
 
   transaction_date date not null,
 
+  -- ID externo do banco (FITID do OFX, ID de operação do PDF Mercado Pago).
+  -- NULL para transações manuais ou imports sem identificador único.
+  external_id text,
+
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -314,6 +318,11 @@ create index transactions_account_idx
 
 create index transactions_credit_card_idx
   on transactions(credit_card_id);
+
+-- Deduplicação por external_id (FITID/OFX, ID operação PDF): apenas quando não-nulo.
+create unique index transactions_user_external_id_idx
+  on transactions(user_id, external_id)
+  where external_id is not null;
 
 -- =========================================
 -- UPDATED_AT TRIGGER FUNCTION

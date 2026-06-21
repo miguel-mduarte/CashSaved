@@ -1,6 +1,8 @@
 "use client";
 
-import { updateTransaction } from "@/actions/transactions";
+import { useTransition } from "react";
+import { toast } from "sonner";
+import { updateTransaction, updateTransactionAction } from "@/actions/transactions";
 import { TransactionCategorySelect } from "@/components/transactions/transaction-category-select";
 import { TransactionSourceSelect } from "@/components/transactions/transaction-source-select";
 import { Button } from "@/components/ui/button";
@@ -22,17 +24,35 @@ type EditTransactionFormProps = {
   categories: Category[];
   accounts: Account[];
   cards: CreditCard[];
+  // Quando fornecido: fecha o dialog imediatamente e persiste em background.
+  onSuccess?: () => void;
 };
 
-// Formulário de edição de transação para uso dentro do RowActions (Dialog).
 export function EditTransactionForm({
   transaction,
   categories,
   accounts,
   cards,
+  onSuccess,
 }: EditTransactionFormProps) {
+  const [, startTransition] = useTransition();
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (!onSuccess) return;
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    onSuccess();
+    startTransition(async () => {
+      const result = await updateTransactionAction(formData);
+      if (!result.ok) toast.error("Não foi possível atualizar a transação.");
+    });
+  }
+
   return (
-    <form action={updateTransaction}>
+    <form
+      action={onSuccess ? undefined : updateTransaction}
+      onSubmit={onSuccess ? handleSubmit : undefined}
+    >
       <input type="hidden" name="id" value={transaction.id} />
       <input type="hidden" name="type" value={transaction.type} />
       <FieldGroup className="gap-5">

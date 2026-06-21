@@ -136,7 +136,7 @@ export function BalanceHero({
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] text-muted-foreground">Receitas</div>
-                <div className="truncate text-sm font-semibold tabular-nums">
+                <div className="text-sm font-semibold tabular-nums">
                   {show(income)}
                 </div>
               </div>
@@ -147,7 +147,7 @@ export function BalanceHero({
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] text-muted-foreground">Despesas</div>
-                <div className="truncate text-sm font-semibold tabular-nums">
+                <div className="text-sm font-semibold tabular-nums">
                   {show(expense)}
                 </div>
               </div>

@@ -18,6 +18,7 @@ const statusMessages: Record<string, string> = {
   created: "Categoria criada com sucesso.",
   updated: "Categoria atualizada com sucesso.",
   deleted: "Categoria excluída com sucesso.",
+  "bulk-deleted": "Categorias excluídas com sucesso.",
   invalid: "Revise os campos e tente novamente.",
   "not-found": "Categoria não encontrada.",
   error: "Não foi possível concluir a operação agora.",
@@ -60,7 +61,7 @@ export default async function CategoriesPage({
           title="Nova categoria"
           description="Crie uma categoria para classificar receitas ou despesas."
           trigger={
-            <Button>
+            <Button className="w-full sm:w-auto">
               <Plus className="size-4" />
               Nova categoria
             </Button>

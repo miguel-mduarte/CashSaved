@@ -37,6 +37,7 @@ type ParsedRow = {
   amount: number;
   type: TransactionType;
   category_id: string | null;
+  external_id: string | null;
 };
 
 function parseRows(payload: unknown): ParsedRow[] | null {
@@ -48,7 +49,7 @@ function parseRows(payload: unknown): ParsedRow[] | null {
 
   for (const entry of payload) {
     if (typeof entry !== "object" || entry === null) {
-      return null;
+      continue;
     }
 
     const record = entry as Record<string, unknown>;
@@ -60,13 +61,13 @@ function parseRows(payload: unknown): ParsedRow[] | null {
       !Number.isFinite(amount) ||
       amount <= 0
     ) {
-      return null;
+      continue;
     }
 
     const categoryId = record.category_id;
 
-    if (categoryId !== null && !isUuid(categoryId)) {
-      return null;
+    if (categoryId !== null && categoryId !== undefined && !isUuid(categoryId)) {
+      continue;
     }
 
     const title =
@@ -74,16 +75,22 @@ function parseRows(payload: unknown): ParsedRow[] | null {
         ? record.description.trim().slice(0, 200)
         : "Importado";
 
+    const externalId =
+      typeof record.external_id === "string" && record.external_id.trim()
+        ? record.external_id.trim()
+        : null;
+
     rows.push({
-      date: record.date,
+      date: record.date as string,
       title,
       amount: Number(amount.toFixed(2)),
-      type: record.type,
-      category_id: categoryId,
+      type: record.type as TransactionType,
+      category_id: typeof categoryId === "string" ? categoryId : null,
+      external_id: externalId,
     });
   }
 
-  return rows;
+  return rows.length > 0 ? rows : null;
 }
 
 async function resolveSource(
@@ -177,7 +184,37 @@ export async function createImportedTransactions(formData: FormData) {
     }
   }
 
-  const records = rows.map((row) => ({
+  // Detecta e pula duplicatas por external_id (OFX/PDF com ID de operação).
+  const externalIds = rows
+    .map((r) => r.external_id)
+    .filter((id): id is string => id !== null);
+
+  const existingExternalIds = new Set<string>();
+
+  if (externalIds.length > 0) {
+    const { data: existing } = await supabase
+      .from("transactions")
+      .select("external_id")
+      .eq("user_id", user.id)
+      .in("external_id", externalIds);
+
+    for (const row of existing ?? []) {
+      if (row.external_id) existingExternalIds.add(row.external_id as string);
+    }
+  }
+
+  const uniqueRows = rows.filter(
+    (row) => !row.external_id || !existingExternalIds.has(row.external_id)
+  );
+  const skipped = rows.length - uniqueRows.length;
+
+  if (uniqueRows.length === 0) {
+    redirect(
+      `/dashboard/import?status=duplicates&skipped=${skipped}`
+    );
+  }
+
+  const records = uniqueRows.map((row) => ({
     user_id: user.id,
     category_id:
       row.category_id && ownedCategoryIds.has(row.category_id)
@@ -190,6 +227,7 @@ export async function createImportedTransactions(formData: FormData) {
     amount: row.amount,
     type: row.type,
     transaction_date: row.date,
+    external_id: row.external_id,
   }));
 
   const { error } = await supabase.from("transactions").insert(records);
@@ -202,5 +240,11 @@ export async function createImportedTransactions(formData: FormData) {
   revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard");
-  redirect(`/dashboard/import?status=created&count=${records.length}`);
+
+  const params = new URLSearchParams({
+    status: "created",
+    count: String(records.length),
+  });
+  if (skipped > 0) params.set("skipped", String(skipped));
+  redirect(`/dashboard/import?${params.toString()}`);
 }

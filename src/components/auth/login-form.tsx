@@ -44,11 +44,11 @@ export function LoginForm({
             <CashSavedIcon className="size-7" />
           </div>
           <CardTitle className="text-2xl">
-            Welcome to CashSaved
+            Bem-vindo ao Ponk
           </CardTitle>
 
           <CardDescription>
-            Smart financial management in one place.
+            Inteligência financeira em um só lugar.
           </CardDescription>
         </CardHeader>
 
@@ -58,7 +58,7 @@ export function LoginForm({
             className="w-full"
             disabled={loading}
           >
-            {loading ? "Connecting..." : "Continue with Google"}
+            {loading ? "Conectando..." : "Continuar com Google"}
           </Button>
         </CardContent>
       </Card>

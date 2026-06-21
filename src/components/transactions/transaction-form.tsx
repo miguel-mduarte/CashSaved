@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Plus, TrendingDown, TrendingUp } from "lucide-react";
-import { createTransaction } from "@/actions/transactions";
+import { toast } from "sonner";
+import { createTransaction, createTransactionAction } from "@/actions/transactions";
 import { TransactionCategorySelect } from "@/components/transactions/transaction-category-select";
 import { TransactionSourceSelect } from "@/components/transactions/transaction-source-select";
 import { Button } from "@/components/ui/button";
@@ -70,20 +71,37 @@ export function TransactionForm({
   accounts,
   cards,
   embedded = false,
+  onSuccess,
 }: {
   categories: Category[];
   accounts: Account[];
   cards: CreditCard[];
-  // `embedded` omite o Card externo para uso dentro de um Dialog/Sheet.
   embedded?: boolean;
+  // Quando fornecido: fecha o dialog imediatamente e persiste em background.
+  onSuccess?: () => void;
 }) {
   const [type, setType] = useState<"income" | "expense">("income");
+  const [, startTransition] = useTransition();
   const visibleCategories = categories.filter(
     (category) => category.type === type
   );
 
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (!onSuccess) return;
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    onSuccess();
+    startTransition(async () => {
+      const result = await createTransactionAction(formData);
+      if (!result.ok) toast.error("Não foi possível criar a transação.");
+    });
+  }
+
   const formContent = (
-    <form action={createTransaction}>
+    <form
+      action={onSuccess ? undefined : createTransaction}
+      onSubmit={onSuccess ? handleSubmit : undefined}
+    >
           <FieldGroup className="gap-5">
             <RadioGroup
               name="type"

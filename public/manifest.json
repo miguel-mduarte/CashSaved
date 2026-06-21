@@ -1,7 +1,7 @@
 {
-  "name": "CashSaved - Financial Management",
-  "short_name": "CashSaved",
-  "description": "Financial management platform with Open Finance integration",
+  "name": "Ponk — Inteligência Financeira",
+  "short_name": "Ponk",
+  "description": "Gestão financeira inteligente",
   "start_url": "/dashboard",
   "display": "standalone",
   "scope": "/",

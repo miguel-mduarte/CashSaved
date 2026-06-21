@@ -13,6 +13,7 @@ type ImportRoutePageProps = {
   searchParams?: Promise<{
     status?: string;
     count?: string;
+    skipped?: string;
   }>;
 };
 
@@ -66,15 +67,19 @@ export default async function ImportRoutePage({
   const history = (historyResult.data ?? []) as CategoryHistoryItem[];
 
   const importedCount = Number(params?.count);
+  const skippedCount = Number(params?.skipped ?? 0);
   const success =
     params?.status === "created" && Number.isFinite(importedCount);
+  const allDuplicates = params?.status === "duplicates";
 
   const statusMessages: Record<string, string> = {
     invalid: "Revise os dados da importação e tente novamente.",
-    error: "Não foi possível concluir a importação agora.",
+    error: "Não foi possível concluir a importação agora. Tente novamente.",
   };
   const errorMessage =
-    params?.status && !success ? statusMessages[params.status] : undefined;
+    params?.status && !success && !allDuplicates
+      ? statusMessages[params.status]
+      : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -83,18 +88,34 @@ export default async function ImportRoutePage({
           Importar extratos
         </h1>
         <p className="text-sm text-muted-foreground">
-          Envie um extrato em OFX ou CSV e cadastre suas transações
-          automaticamente.
+          Envie um extrato em OFX, CSV ou PDF e cadastre suas transações automaticamente.
         </p>
       </div>
 
       {success ? (
         <StatusBanner variant="success">
-          {importedCount} transação(ões) importada(s) com sucesso.{" "}
+          {importedCount === 1
+            ? "1 transação importada"
+            : `${importedCount} transações importadas`}{" "}
+          com sucesso.
+          {skippedCount > 0
+            ? skippedCount === 1
+              ? " 1 já existia e foi ignorada."
+              : ` ${skippedCount} já existiam e foram ignoradas.`
+            : ""}{" "}
           <Link href="/dashboard/transactions" className="underline">
             Ver transações
           </Link>
           .
+        </StatusBanner>
+      ) : null}
+
+      {allDuplicates ? (
+        <StatusBanner variant="success">
+          {skippedCount === 1
+            ? "A transação deste extrato já foi importada anteriormente."
+            : `Todas as ${skippedCount} transações deste extrato já foram importadas anteriormente.`}{" "}
+          Nenhuma duplicata foi adicionada.
         </StatusBanner>
       ) : null}
 

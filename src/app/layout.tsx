@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Figtree } from "next/font/google";
+import { Toaster } from "sonner";
 import { cn } from "@/lib/utils";
 import { ThemeScript } from "@/components/theme/theme-script";
 
@@ -10,8 +11,8 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "CashSaved",
-  description: "Financial management platform",
+  title: "Ponk — Inteligência Financeira",
+  description: "Gestão financeira inteligente",
   icons: {
     icon: [
       {
@@ -39,6 +40,7 @@ export default function RootLayout({
       <body>
         <ThemeScript />
         {children}
+        <Toaster richColors position="bottom-right" />
       </body>
     </html>
   );

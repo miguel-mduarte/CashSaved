@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   PiggyBank,
+  RotateCcw,
   ShoppingCart,
   Sparkles,
 } from "lucide-react";
@@ -229,6 +230,8 @@ function ScenarioImpact({
   );
 }
 
+const TODAY = toDateValue(new Date());
+
 export function InstallmentSimulator({
   months,
   startingBalance,
@@ -238,13 +241,23 @@ export function InstallmentSimulator({
   startingBalance: number;
   embedded?: boolean;
 }) {
+  const [resetKey, setResetKey] = useState(0);
   const [productName, setProductName] = useState("");
   const [amount, setAmount] = useState(0);
-  const [purchaseDate, setPurchaseDate] = useState(toDateValue(new Date()));
+  const [purchaseDate, setPurchaseDate] = useState(TODAY);
   const [customInstallments, setCustomInstallments] = useState("");
   const [selectedInstallments, setSelectedInstallments] = useState<
     number | null
   >(null);
+
+  function handleReset() {
+    setProductName("");
+    setAmount(0);
+    setPurchaseDate(TODAY);
+    setCustomInstallments("");
+    setSelectedInstallments(null);
+    setResetKey((k) => k + 1);
+  }
 
   const options = useMemo(() => {
     const base = [1, 3, 6, 12];
@@ -311,6 +324,7 @@ export function InstallmentSimulator({
                   Valor total
                 </FieldLabel>
                 <CurrencyInput
+                  key={resetKey}
                   id="installment-amount"
                   onValueChange={setAmount}
                 />
@@ -320,7 +334,7 @@ export function InstallmentSimulator({
                   Data da compra
                 </FieldLabel>
                 <DatePicker
-                  key={purchaseDate}
+                  key={`${purchaseDate}-${resetKey}`}
                   id="installment-date"
                   defaultValue={purchaseDate}
                   onChange={setPurchaseDate}
@@ -346,6 +360,19 @@ export function InstallmentSimulator({
                 Já comparamos à vista, 3x, 6x e 12x automaticamente.
               </p>
             </Field>
+
+            {comparison ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleReset}
+                className="w-full"
+              >
+                <RotateCcw className="size-4" />
+                Limpar simulação
+              </Button>
+            ) : null}
           </FieldGroup>
 
           <div className="flex flex-col gap-4">

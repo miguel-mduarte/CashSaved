@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type StatusBannerProps = {
@@ -54,14 +55,16 @@ export function StatusBanner({
       )}
     >
       <div className="flex-1">{children ?? message}</div>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-sm"
         onClick={() => setVisible(false)}
         aria-label="Fechar"
-        className="-mr-1 -mt-0.5 shrink-0 rounded-full p-1 opacity-70 transition-opacity hover:opacity-100"
+        className="-mr-1 -mt-0.5 opacity-70 hover:opacity-100"
       >
-        <X className="h-4 w-4" />
-      </button>
+        <X className="size-4" />
+      </Button>
     </div>
   );
 }

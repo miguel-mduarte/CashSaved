@@ -37,7 +37,7 @@ export function ForecastTimeline({ months }: { months: ForecastMonth[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Timeline financeira</CardTitle>
+        <CardTitle>Linha do tempo</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">

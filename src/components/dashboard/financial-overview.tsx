@@ -1,8 +1,5 @@
 import Link from "next/link";
-import {
-  type CategoryBreakdownItem,
-  type FinancialMetrics,
-} from "@/lib/financial-metrics";
+import { type FinancialMetrics } from "@/lib/financial-metrics";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { Account, CreditCard } from "@/types/account";
@@ -10,6 +7,7 @@ import type { Category } from "@/types/category";
 import type { Transaction } from "@/types/transaction";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { BalanceHero } from "./balance-hero";
+import { CategoryBreakdown } from "./category-breakdown";
 import { QuickActions } from "./quick-actions";
 
 type MonthComparison = {
@@ -31,54 +29,6 @@ type FinancialOverviewProps = {
   cards: CreditCard[];
 };
 
-function CategoryBreakdownContent({
-  items,
-}: {
-  items: CategoryBreakdownItem[];
-}) {
-  if (items.length === 0) {
-    return (
-      <div className="flex min-h-32 items-center justify-center rounded-3xl border border-dashed border-border bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-        Nenhuma despesa registrada neste mês.
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      {items.slice(0, 5).map((item) => (
-        <div key={item.id} className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="truncate text-sm font-medium">{item.name}</span>
-            </div>
-            <div className="shrink-0 text-right">
-              <div className="text-sm font-semibold">
-                {formatCurrency(item.amount)}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {item.percentage.toFixed(0)}%
-              </div>
-            </div>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full"
-              style={{
-                width: `${Math.max(item.percentage, 3)}%`,
-                backgroundColor: item.color,
-              }}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function RecentTransactionsContent({
   transactions,
@@ -184,7 +134,7 @@ export function FinancialOverview({
             : undefined
         }
       >
-        <CategoryBreakdownContent items={metrics.categoryBreakdown} />
+        <CategoryBreakdown items={metrics.categoryBreakdown} />
       </CollapsibleSection>
 
       <CollapsibleSection title="Transações recentes" defaultOpen>

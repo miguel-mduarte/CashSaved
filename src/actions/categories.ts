@@ -65,7 +65,8 @@ export type CreateCategoryResult =
 // para criar categorias sugeridas sem perder o estado da revisão.
 export async function createCategoryFromSuggestion(
   name: string,
-  type: CategoryType
+  type: CategoryType,
+  color?: string
 ): Promise<CreateCategoryResult> {
   const trimmed = typeof name === "string" ? name.trim() : "";
 
@@ -73,13 +74,16 @@ export async function createCategoryFromSuggestion(
     return { ok: false };
   }
 
+  const resolvedColor =
+    color && isCategoryColor(color) ? color : pickColorForName(trimmed);
+
   const { supabase, user } = await getAuthenticatedContext();
   const { data, error } = await supabase
     .from("categories")
     .insert({
       user_id: user.id,
       name: trimmed,
-      color: pickColorForName(trimmed),
+      color: resolvedColor,
       type,
     })
     .select("id, user_id, name, color, type, created_at, updated_at")
@@ -187,4 +191,90 @@ export async function deleteCategory(formData: FormData) {
 
   refreshCategoryData();
   redirect("/dashboard/categories?status=deleted");
+}
+
+export async function bulkDeleteCategories(formData: FormData) {
+  const ids = formData.getAll("ids").map(String).filter(isUuid);
+
+  if (ids.length === 0) {
+    redirect("/dashboard/categories?status=invalid");
+  }
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const { error } = await supabase
+    .from("categories")
+    .delete()
+    .in("id", ids)
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("Failed to bulk delete categories", error);
+    redirect("/dashboard/categories?status=error");
+  }
+
+  refreshCategoryData();
+  redirect("/dashboard/categories?status=bulk-deleted");
+}
+
+// =========================================
+// OTIMISTAS — SEM REDIRECT
+// =========================================
+
+export async function deleteCategoryById(id: string): Promise<{ ok: boolean }> {
+  if (!isUuid(id)) return { ok: false };
+  const { supabase, user } = await getAuthenticatedContext();
+  const { count, error } = await supabase
+    .from("categories")
+    .delete({ count: "exact" })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error || !count) return { ok: false };
+  refreshCategoryData();
+  return { ok: true };
+}
+
+export async function bulkDeleteCategoriesByIds(
+  ids: string[]
+): Promise<{ ok: boolean }> {
+  const validIds = ids.filter(isUuid);
+  if (!validIds.length) return { ok: false };
+  const { supabase, user } = await getAuthenticatedContext();
+  const { error } = await supabase
+    .from("categories")
+    .delete()
+    .in("id", validIds)
+    .eq("user_id", user.id);
+  if (error) return { ok: false };
+  refreshCategoryData();
+  return { ok: true };
+}
+
+export async function updateCategoryAction(
+  formData: FormData
+): Promise<{ ok: boolean }> {
+  const id = normalizeText(formData.get("id"));
+  const name = normalizeText(formData.get("name"));
+  const color = normalizeText(formData.get("color"));
+  const type = normalizeText(formData.get("type"));
+
+  if (
+    !isUuid(id) ||
+    !name ||
+    name.length > 60 ||
+    !isCategoryColor(color) ||
+    !isCategoryType(type)
+  ) {
+    return { ok: false };
+  }
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const { count, error } = await supabase
+    .from("categories")
+    .update({ name, color, type }, { count: "exact" })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error || !count) return { ok: false };
+  refreshCategoryData();
+  return { ok: true };
 }

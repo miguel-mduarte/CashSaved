@@ -300,3 +300,194 @@ export async function deleteTransaction(formData: FormData) {
   refreshTransactionData();
   redirect("/dashboard/transactions?status=deleted");
 }
+
+export async function bulkDeleteTransactions(formData: FormData) {
+  const ids = formData.getAll("ids").map(String).filter(isUuid);
+
+  if (ids.length === 0) {
+    redirect("/dashboard/transactions?status=invalid");
+  }
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const { error } = await supabase
+    .from("transactions")
+    .delete()
+    .in("id", ids)
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("Failed to bulk delete transactions", error);
+    redirect("/dashboard/transactions?status=error");
+  }
+
+  refreshTransactionData();
+  redirect("/dashboard/transactions?status=bulk-deleted");
+}
+
+// Variantes sem redirect — usadas pelos componentes com Optimistic UI.
+// Retornam { ok } em vez de redirecionar para que o estado seja revertido
+// pelo useOptimistic em caso de falha.
+
+export async function deleteTransactionById(
+  id: string
+): Promise<{ ok: boolean }> {
+  if (!isUuid(id)) return { ok: false };
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const { count, error } = await supabase
+    .from("transactions")
+    .delete({ count: "exact" })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error || !count) {
+    console.error("Failed to delete transaction", error);
+    return { ok: false };
+  }
+
+  refreshTransactionData();
+  return { ok: true };
+}
+
+export async function bulkDeleteTransactionsByIds(
+  ids: string[]
+): Promise<{ ok: boolean }> {
+  const validIds = ids.filter(isUuid);
+  if (!validIds.length) return { ok: false };
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const { error } = await supabase
+    .from("transactions")
+    .delete()
+    .in("id", validIds)
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("Failed to bulk delete transactions", error);
+    return { ok: false };
+  }
+
+  refreshTransactionData();
+  return { ok: true };
+}
+
+export async function createTransactionAction(
+  formData: FormData
+): Promise<{ ok: boolean }> {
+  const type = formData.get("type");
+  const title = normalizeText(formData.get("title"));
+  const description = normalizeText(formData.get("description"));
+  const amount = normalizeAmount(formData.get("amount"));
+  const transactionDate = normalizeText(formData.get("transaction_date"));
+
+  if (
+    !isTransactionType(type) ||
+    !title ||
+    amount === null ||
+    !isValidDate(transactionDate)
+  ) {
+    return { ok: false };
+  }
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const categoryId = await resolveCategoryId({
+    categoryValue: formData.get("category_id"),
+    userId: user.id,
+    supabase,
+  });
+
+  if (categoryId === undefined) return { ok: false };
+
+  const source = await resolveTransactionSource({
+    value: formData.get("source"),
+    userId: user.id,
+    supabase,
+  });
+
+  if (source === undefined) return { ok: false };
+
+  const { error } = await supabase.from("transactions").insert({
+    user_id: user.id,
+    category_id: categoryId,
+    account_id: source.account_id,
+    credit_card_id: source.credit_card_id,
+    title,
+    description: description || null,
+    amount,
+    type,
+    transaction_date: transactionDate,
+  });
+
+  if (error) {
+    console.error("Failed to create transaction", error);
+    return { ok: false };
+  }
+
+  refreshTransactionData();
+  return { ok: true };
+}
+
+export async function updateTransactionAction(
+  formData: FormData
+): Promise<{ ok: boolean }> {
+  const transactionId = normalizeText(formData.get("id"));
+  const type = formData.get("type");
+  const title = normalizeText(formData.get("title"));
+  const description = normalizeText(formData.get("description"));
+  const amount = normalizeAmount(formData.get("amount"));
+  const transactionDate = normalizeText(formData.get("transaction_date"));
+
+  if (
+    !isUuid(transactionId) ||
+    !isTransactionType(type) ||
+    !title ||
+    amount === null ||
+    !isValidDate(transactionDate)
+  ) {
+    return { ok: false };
+  }
+
+  const { supabase, user } = await getAuthenticatedContext();
+  const categoryId = await resolveCategoryId({
+    categoryValue: formData.get("category_id"),
+    userId: user.id,
+    supabase,
+  });
+
+  if (categoryId === undefined) return { ok: false };
+
+  const source = await resolveTransactionSource({
+    value: formData.get("source"),
+    userId: user.id,
+    supabase,
+  });
+
+  if (source === undefined) return { ok: false };
+
+  const { count, error } = await supabase
+    .from("transactions")
+    .update(
+      {
+        category_id: categoryId,
+        account_id: source.account_id,
+        credit_card_id: source.credit_card_id,
+        title,
+        description: description || null,
+        amount,
+        transaction_date: transactionDate,
+      },
+      { count: "exact" }
+    )
+    .eq("id", transactionId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("Failed to update transaction", error);
+    return { ok: false };
+  }
+
+  if (count === 0) return { ok: false };
+
+  refreshTransactionData();
+  return { ok: true };
+}

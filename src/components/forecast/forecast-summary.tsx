@@ -397,7 +397,7 @@ export function ForecastSummary({ months }: { months: ForecastMonth[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Forecast dos próximos 12 meses</CardTitle>
+        <CardTitle>Previsão dos próximos 12 meses</CardTitle>
         <CardDescription>Toque em um mês para ver os detalhes.</CardDescription>
       </CardHeader>
       <CardContent>

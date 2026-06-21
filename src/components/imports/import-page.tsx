@@ -49,15 +49,42 @@ function defaultSourceValue(accounts: Account[], cards: CreditCard[]) {
   return "none";
 }
 
+function normalizeBank(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[-_\s]/g, "");
+}
+
+function findBankAccount(accounts: Account[], bank: string | null) {
+  if (!bank) return null;
+
+  const key = normalizeBank(bank);
+  // "mercado-pago" → "mercadopago", "nubank" → "nubank", etc.
+  return (
+    accounts.find((a) => a.bank && normalizeBank(a.bank).includes(key)) ??
+    accounts.find((a) => a.bank && key.includes(normalizeBank(a.bank))) ??
+    null
+  );
+}
+
 export function ImportPage({
   categories: initialCategories,
-  accounts,
+  accounts: initialAccounts,
   cards,
   history,
 }: ImportPageProps) {
   const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
   const [rows, setRows] = useState<ReviewRow[] | null>(null);
   const [bank, setBank] = useState<string | null>(null);
+  const [defaultSource, setDefaultSource] = useState(() =>
+    defaultSourceValue(initialAccounts, cards)
+  );
+  const [bankAccountMatch, setBankAccountMatch] = useState<
+    "found" | "not-found" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [isCreatingCategory, startCreateCategory] = useTransition();
 
@@ -124,6 +151,18 @@ export function ImportPage({
     }
 
     setBank(result.bank);
+
+    // Tenta pré-selecionar conta correspondente ao banco detectado.
+    const matchingAccount = findBankAccount(accounts, result.bank);
+    if (matchingAccount) {
+      setDefaultSource(`account:${matchingAccount.id}`);
+      setBankAccountMatch("found");
+    } else if (result.bank) {
+      setBankAccountMatch("not-found");
+    } else {
+      setBankAccountMatch(null);
+    }
+
     setRows(
       result.transactions.map((transaction, index) => ({
         key: `${index}-${transaction.externalId ?? transaction.date}-${
@@ -133,6 +172,7 @@ export function ImportPage({
         description: transaction.description,
         amount: transaction.amount,
         type: transaction.type,
+        external_id: transaction.externalId ?? null,
         category_id: suggestCategoryId(
           transaction.description,
           transaction.type,
@@ -153,32 +193,85 @@ export function ImportPage({
     );
   }
 
+  function smartCategorize() {
+    setRows((current) =>
+      current
+        ? current.map((row) => ({
+            ...row,
+            category_id:
+              row.category_id ??
+              suggestCategoryId(row.description, row.type, categories, learning),
+          }))
+        : current
+    );
+  }
+
   function removeRow(key: string) {
     setRows((current) =>
       current ? current.filter((row) => row.key !== key) : current
     );
   }
 
+  function handleAccountCreated(account: Account) {
+    setAccounts((prev) =>
+      [...prev, account].sort((a, b) => a.name.localeCompare(b.name))
+    );
+    setDefaultSource(`account:${account.id}`);
+    setBankAccountMatch("found");
+  }
+
+  function handleCategoryCreated(category: Category, rowKey: string) {
+    const target = normalizeText(category.name);
+
+    setCategories((current) =>
+      [...current, category].sort((a, b) => a.name.localeCompare(b.name))
+    );
+
+    setRows((current) =>
+      current
+        ? current.map((row) => {
+            if (row.key === rowKey) return { ...row, category_id: category.id };
+            if (row.category_id || row.type !== category.type) return row;
+            const suggestion = suggestCategoryName(row.description, row.type);
+            return suggestion && normalizeText(suggestion) === target
+              ? { ...row, category_id: category.id }
+              : row;
+          })
+        : current
+    );
+  }
+
   function reset() {
     setRows(null);
     setBank(null);
+    setBankAccountMatch(null);
+    setDefaultSource(defaultSourceValue(accounts, cards));
     setError(null);
   }
 
   if (rows) {
+    const netBalance = rows.reduce(
+      (sum, r) => sum + (r.type === "income" ? r.amount : -r.amount),
+      0
+    );
+
     return (
       <ImportReview
         rows={rows}
         categories={categories}
         accounts={accounts}
         cards={cards}
-        defaultSource={defaultSourceValue(accounts, cards)}
+        defaultSource={defaultSource}
         bank={bank}
+        bankAccountMatch={bankAccountMatch}
+        suggestedBalance={netBalance}
         isCreatingCategory={isCreatingCategory}
         onUpdateCategory={updateCategory}
         onCreateCategory={createCategory}
         onRemove={removeRow}
         onReset={reset}
+        onAccountCreated={handleAccountCreated}
+        onCategoryCreated={handleCategoryCreated}
       />
     );
   }

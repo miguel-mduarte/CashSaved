@@ -1,6 +1,6 @@
 import { CreditCard as CreditCardIcon, Plus } from "lucide-react";
 import { createCreditCard } from "@/actions/accounts";
-import { AccountColorSelect } from "@/components/accounts/account-color-select";
+import { BankPicker } from "@/components/accounts/bank-picker";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,113 +34,102 @@ export function CreditCardForm({
       Crie uma conta antes de cadastrar um cartão.
     </div>
   ) : (
-          <form action={createCreditCard}>
-            <FieldGroup className="gap-5">
-              <Field>
-                <FieldLabel htmlFor="card-name">Nome</FieldLabel>
-                <Input
-                  id="card-name"
-                  name="name"
-                  maxLength={80}
-                  placeholder="Ex: Cartão Platinum"
-                  required
-                />
-              </Field>
+    <form action={createCreditCard}>
+      <FieldGroup className="gap-5">
+        <BankPicker />
 
-              <Field>
-                <FieldLabel>Conta vinculada</FieldLabel>
-                <Select name="account_id" defaultValue={accounts[0].id}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a conta" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.id} value={account.id}>
-                        {account.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel>Bandeira</FieldLabel>
+            <Select name="brand" defaultValue="visa">
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {cardBrands.map((brand) => (
+                  <SelectItem key={brand} value={brand}>
+                    {cardBrandLabels[brand]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel>Conta vinculada</FieldLabel>
+            <Select name="account_id" defaultValue={accounts[0].id}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione a conta" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.bank ?? account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="card-bank">Banco</FieldLabel>
-                  <Input
-                    id="card-bank"
-                    name="bank"
-                    maxLength={80}
-                    placeholder="Ex: Itaú"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>Bandeira</FieldLabel>
-                  <Select name="brand" defaultValue="visa">
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {cardBrands.map((brand) => (
-                        <SelectItem key={brand} value={brand}>
-                          {cardBrandLabels[brand]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
+        <Field>
+          <FieldLabel htmlFor="card-name">
+            Apelido{" "}
+            <span className="font-normal text-muted-foreground">
+              · opcional
+            </span>
+          </FieldLabel>
+          <Input
+            id="card-name"
+            name="name"
+            maxLength={80}
+            placeholder="Ex: Platinum, corporativo…"
+          />
+        </Field>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="card-limit">Limite total</FieldLabel>
-                  <CurrencyInput id="card-limit" name="credit_limit" />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="card-used">Limite utilizado</FieldLabel>
-                  <CurrencyInput id="card-used" name="used_amount" />
-                </Field>
-              </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="card-limit">Limite total</FieldLabel>
+            <CurrencyInput id="card-limit" name="credit_limit" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="card-used">Limite utilizado</FieldLabel>
+            <CurrencyInput id="card-used" name="used_amount" />
+          </Field>
+        </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="card-closing">
-                    Dia de fechamento
-                  </FieldLabel>
-                  <Input
-                    id="card-closing"
-                    name="closing_day"
-                    type="number"
-                    min="1"
-                    max="31"
-                    placeholder="Ex: 5"
-                    required
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="card-due">Dia de vencimento</FieldLabel>
-                  <Input
-                    id="card-due"
-                    name="due_day"
-                    type="number"
-                    min="1"
-                    max="31"
-                    placeholder="Ex: 12"
-                    required
-                  />
-                </Field>
-              </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="card-closing">Dia de fechamento</FieldLabel>
+            <Input
+              id="card-closing"
+              name="closing_day"
+              type="number"
+              min="1"
+              max="31"
+              placeholder="Ex: 5"
+              required
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="card-due">Dia de vencimento</FieldLabel>
+            <Input
+              id="card-due"
+              name="due_day"
+              type="number"
+              min="1"
+              max="31"
+              placeholder="Ex: 12"
+              required
+            />
+          </Field>
+        </div>
 
-              <Field>
-                <FieldLabel>Cor</FieldLabel>
-                <AccountColorSelect />
-              </Field>
-
-              <Button type="submit" className="w-full sm:w-fit">
-                <Plus className="size-4" />
-                Criar cartão
-              </Button>
-            </FieldGroup>
-          </form>
+        <Button type="submit" className="w-full sm:w-fit">
+          <Plus className="size-4" />
+          Criar cartão
+        </Button>
+      </FieldGroup>
+    </form>
   );
 
   if (embedded) {

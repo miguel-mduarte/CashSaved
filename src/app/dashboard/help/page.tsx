@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/card";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 
-const SUPPORT_EMAIL = "suporte@cashsaved.app";
+const SUPPORT_EMAIL = "suporte@ponk.app";
 
 const faqs = [
   {
@@ -19,7 +19,7 @@ const faqs = [
   {
     question: "Como funciona a previsão financeira?",
     answer:
-      "Em Previsão você cadastra receitas e despesas planejadas (únicas, mensais ou anuais). O CashSaved projeta o saldo dos próximos meses e indica o nível de comprometimento da sua renda.",
+      "Em Previsão você cadastra receitas e despesas planejadas (únicas, mensais ou anuais). O Ponk projeta o saldo dos próximos meses e indica o nível de comprometimento da sua renda.",
   },
   {
     question: "Meus dados estão seguros?",

@@ -35,12 +35,21 @@ export function TransactionSourceSelect({
               <SelectItem key={account.id} value={`account:${account.id}`}>
                 <span className="flex items-center gap-2">
                   <span
-                    className="size-2.5 rounded-full"
-                    style={{
-                      backgroundColor:
-                        account.color ?? "var(--muted-foreground)",
-                    }}
-                  />
+                    className="inline-flex items-center rounded-2xl px-2 py-0.5 text-[10px] font-medium"
+                    style={
+                      account.color
+                        ? {
+                            backgroundColor: account.color,
+                            color: "#ffffff",
+                          }
+                        : {
+                            backgroundColor: "var(--muted)",
+                            color: "var(--muted-foreground)",
+                          }
+                    }
+                  >
+                    {account.bank ?? account.name}
+                  </span>
                   {account.name}
                 </span>
               </SelectItem>
@@ -55,11 +64,21 @@ export function TransactionSourceSelect({
               <SelectItem key={card.id} value={`card:${card.id}`}>
                 <span className="flex items-center gap-2">
                   <span
-                    className="size-2.5 rounded-full"
-                    style={{
-                      backgroundColor: card.color ?? "var(--muted-foreground)",
-                    }}
-                  />
+                    className="inline-flex items-center rounded-2xl px-2 py-0.5 text-[10px] font-medium"
+                    style={
+                      card.color
+                        ? {
+                            backgroundColor: card.color,
+                            color: "#ffffff",
+                          }
+                        : {
+                            backgroundColor: "var(--muted)",
+                            color: "var(--muted-foreground)",
+                          }
+                    }
+                  >
+                    {card.bank ?? card.name}
+                  </span>
                   {card.name}
                 </span>
               </SelectItem>

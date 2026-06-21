@@ -28,6 +28,7 @@ const statusMessages: Record<string, string> = {
   "card-created": "Cartão criado com sucesso.",
   "card-updated": "Cartão atualizado com sucesso.",
   "card-deleted": "Cartão excluído com sucesso.",
+  "bulk-deleted": "Itens excluídos com sucesso.",
   invalid: "Revise os campos e tente novamente.",
   "not-found": "Registro não encontrado.",
   error: "Não foi possível concluir a operação agora.",
@@ -103,12 +104,12 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             limites.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full gap-2 sm:w-auto">
           <FormDialog
             title="Nova conta"
             description="Cadastre uma conta bancária para acompanhar o saldo."
             trigger={
-              <Button>
+              <Button className="flex-[2] sm:flex-none">
                 <Plus className="size-4" />
                 Nova conta
               </Button>
@@ -120,7 +121,11 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             title="Novo cartão"
             description="Cadastre um cartão de crédito vinculado a uma conta."
             trigger={
-              <Button variant="outline" disabled={accounts.length === 0}>
+              <Button
+                variant="outline"
+                disabled={accounts.length === 0}
+                className="flex-[1] sm:flex-none"
+              >
                 <CreditCardIcon className="size-4" />
                 Novo cartão
               </Button>

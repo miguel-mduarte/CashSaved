@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,20 +19,21 @@ type NewTransactionDialogProps = {
   categories: Category[];
   accounts: Account[];
   cards: CreditCard[];
-  // Permite customizar o gatilho (ex.: chip de atalho na Home). Padrão: botão.
   trigger?: React.ReactNode;
 };
 
-// Lançar transação vira uma ação on-demand (Dialog), liberando a tela para a
-// lista. O `createTransaction` redireciona ao concluir, fechando o diálogo.
+// Dialog controlado: ao submeter, fecha imediatamente enquanto a Server Action
+// roda em background (Optimistic UI — sem freeze do dialog).
 export function NewTransactionDialog({
   categories,
   accounts,
   cards,
   trigger,
 }: NewTransactionDialogProps) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button>
@@ -52,6 +54,7 @@ export function NewTransactionDialog({
           categories={categories}
           accounts={accounts}
           cards={cards}
+          onSuccess={() => setOpen(false)}
         />
       </DialogContent>
     </Dialog>

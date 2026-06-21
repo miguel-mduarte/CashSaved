@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Tags, Upload } from "lucide-react";
+import { Plus, Tags, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { NewTransactionDialog } from "@/components/transactions/new-transaction-dialog";
 import { TransactionList } from "@/components/transactions/transaction-list";
@@ -20,6 +20,7 @@ type TransactionsPageProps = {
     type?: string;
     from?: string;
     to?: string;
+    category?: string;
   }>;
 };
 
@@ -41,6 +42,7 @@ const statusMessages: Record<string, string> = {
   created: "Transação adicionada com sucesso.",
   updated: "Transação atualizada com sucesso.",
   deleted: "Transação excluída com sucesso.",
+  "bulk-deleted": "Transações excluídas com sucesso.",
   invalid: "Revise os campos e tente novamente.",
   "not-found": "Transação não encontrada.",
   error: "Não foi possível concluir a operação agora.",
@@ -64,6 +66,8 @@ export default async function TransactionsPage({
     : "all";
   const from = normalizeDateFilter(params?.from);
   const to = normalizeDateFilter(params?.to);
+  const categoryFilter =
+    params?.category && params.category !== "all" ? params.category : "";
 
   let query = supabase
     .from("transactions")
@@ -82,6 +86,15 @@ export default async function TransactionsPage({
 
   if (to) {
     query = query.lte("transaction_date", to);
+  }
+
+  if (categoryFilter) {
+    const categoryIds = categoryFilter.split(",").filter(Boolean);
+    if (categoryIds.length === 1) {
+      query = query.eq("category_id", categoryIds[0]);
+    } else if (categoryIds.length > 1) {
+      query = query.in("category_id", categoryIds);
+    }
   }
 
   const [transactionsResult, categoriesResult, accountsResult, cardsResult] =
@@ -124,19 +137,27 @@ export default async function TransactionsPage({
             Registre receitas e despesas do seu fluxo financeiro.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <NewTransactionDialog
-            categories={categories}
-            accounts={accounts}
-            cards={cards}
-          />
-          <Button asChild variant="outline">
-            <Link href="/dashboard/import">
-              <Upload className="size-4" />
-              Importar
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
+        <div className="flex flex-col gap-2">
+          <div className="flex w-full gap-2 sm:w-auto">
+            <NewTransactionDialog
+              categories={categories}
+              accounts={accounts}
+              cards={cards}
+              trigger={
+                <Button className="flex-[2] sm:flex-none">
+                  <Plus className="size-4" />
+                  Nova transação
+                </Button>
+              }
+            />
+            <Button asChild variant="outline" className="flex-[1] sm:flex-none">
+              <Link href="/dashboard/import">
+                <Upload className="size-4" />
+                Importar
+              </Link>
+            </Button>
+          </div>
+          <Button asChild variant="outline" className="w-full sm:w-auto">
             <Link href="/dashboard/categories">
               <Tags className="size-4" />
               Categorias
@@ -157,6 +178,7 @@ export default async function TransactionsPage({
         filterType={selectedType}
         from={from}
         to={to}
+        category={categoryFilter}
       />
     </div>
   );

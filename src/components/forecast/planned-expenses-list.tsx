@@ -299,12 +299,12 @@ export function PlannedExpensesList({
                       key={plannedExpense.updated_at}
                       menuLabel={`Ações de ${plannedExpense.title}`}
                       editTitle="Editar planejamento"
-                      editDescription="Ajuste tipo, valor, data e recorrencia usados no forecast."
+                      editDescription="Ajuste tipo, valor, data e recorrência usados na previsão."
                       editForm={
                         <EditPlannedExpenseForm plannedExpense={plannedExpense} />
                       }
                       deleteTitle="Excluir planejamento?"
-                      deleteDescription={`"${plannedExpense.title}" sera removido do forecast.`}
+                      deleteDescription={`"${plannedExpense.title}" será removido da previsão.`}
                       deleteAction={deletePlannedExpense}
                       deleteId={plannedExpense.id}
                     />
