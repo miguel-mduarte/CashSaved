@@ -1,23 +1,37 @@
 import { splitCsvLine, splitLines } from "@/lib/imports/parse-csv";
 import {
   parseBrazilianCurrency,
+  parseBrazilianDate,
   parseIsoDate,
   toImportedTransaction,
 } from "@/lib/imports/normalize";
 import type { ImportedTransaction } from "@/types/import";
 
 // CSV de conta do PicPay:
-// data,hora,tipo,"origem / destino",valor,"forma de pagamento"
-// Data: yyyy-mm-dd · Valor: "−R$ 13,00" / "+R$ 4.000,00" (R$, sinal +/− e vírgula decimal)
+// data;hora;tipo;"origem / destino";valor;"forma de pagamento"
+// O separador é "," ou ";" conforme o locale do app (pt-BR usa ";" porque a
+// vírgula é o separador decimal). Data: yyyy-mm-dd ou dd/mm/yyyy.
+// Valor: "−R$ 13,00" / "+R$ 4.000,00" (R$, sinal +/− e vírgula decimal).
+function detectDelimiter(headerLine: string): "," | ";" {
+  const semicolons = (headerLine.match(/;/g) ?? []).length;
+  const commas = (headerLine.match(/,/g) ?? []).length;
+
+  return semicolons > commas ? ";" : ",";
+}
+
 export function parsePicpayCsv(content: string): ImportedTransaction[] {
   const transactions: ImportedTransaction[] = [];
+  // Remove o BOM para não contaminar o cabeçalho nem a detecção de separador.
+  const lines = splitLines(content.replace(/^﻿/, ""));
+  const headerLine = lines.find((line) => line.trim() !== "") ?? "";
+  const delimiter = detectDelimiter(headerLine);
 
-  for (const line of splitLines(content)) {
+  for (const line of lines) {
     if (line.trim() === "") {
       continue;
     }
 
-    const columns = splitCsvLine(line, ",");
+    const columns = splitCsvLine(line, delimiter);
 
     if (columns.length < 5) {
       continue;
@@ -33,7 +47,8 @@ export function parsePicpayCsv(content: string): ImportedTransaction[] {
     const description = origemDestino.trim() || tipo.trim();
 
     const transaction = toImportedTransaction({
-      date: parseIsoDate(data),
+      // Aceita data ISO (yyyy-mm-dd) ou brasileira (dd/mm/yyyy).
+      date: parseIsoDate(data) ?? parseBrazilianDate(data),
       description,
       signedAmount: parseBrazilianCurrency(valor),
     });

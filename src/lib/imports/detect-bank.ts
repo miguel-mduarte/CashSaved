@@ -34,7 +34,9 @@ export function detectStatement(
     return { format: "csv", bank: "nubank" };
   }
 
-  if (lowerContent.includes("data,hora,tipo")) {
+  // PicPay exporta o cabeçalho "data;hora;tipo" ou "data,hora,tipo" conforme o
+  // locale do app (pt-BR usa ";" porque a vírgula é o separador decimal).
+  if (/data\s*[;,]\s*hora\s*[;,]\s*tipo/.test(lowerContent)) {
     return { format: "csv", bank: "picpay" };
   }
 

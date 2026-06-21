@@ -1,8 +1,12 @@
 "use client";
 
-import { useTransition, useState } from "react";
+import { useRef, useTransition, useState } from "react";
 import { Building2, Plus, RotateCcw, Sparkles, Trash2, UploadCloud } from "lucide-react";
-import { createImportedTransactions } from "@/actions/imports";
+import {
+  analyzeImportConflicts,
+  createImportedTransactions,
+  type ImportConflict,
+} from "@/actions/imports";
 import { createAccountForImport } from "@/actions/accounts";
 import { createCategoryFromSuggestion } from "@/actions/categories";
 import { BankPicker } from "@/components/accounts/bank-picker";
@@ -100,6 +104,62 @@ export function ImportReview({
   const [newCategoryError, setNewCategoryError] = useState(false);
   const [isCreatingNewCategory, startCreatingNewCategory] = useTransition();
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const [isImporting, startImport] = useTransition();
+  const [conflicts, setConflicts] = useState<ImportConflict[] | null>(null);
+  const [reviewMode, setReviewMode] = useState(false);
+  const [decisions, setDecisions] = useState<
+    Record<string, "skip" | "replace">
+  >({});
+
+  function runImport(resolutions?: Record<string, "skip" | "replace">) {
+    const form = formRef.current;
+    if (!form) return;
+
+    const data = new FormData(form);
+    if (resolutions) {
+      data.set("resolutions", JSON.stringify(resolutions));
+    }
+
+    setConflicts(null);
+    startImport(async () => {
+      await createImportedTransactions(data);
+    });
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+
+    startImport(async () => {
+      const result = await analyzeImportConflicts(data);
+
+      // Sem conflitos (ou análise falhou): segue direto — o servidor ainda
+      // aplica auto-skip de re-imports e a validação completa.
+      if (!result.ok || result.conflicts.length === 0) {
+        await createImportedTransactions(data);
+        return;
+      }
+
+      const initial: Record<string, "skip" | "replace"> = {};
+      for (const conflict of result.conflicts) {
+        initial[conflict.key] = "skip";
+      }
+      setDecisions(initial);
+      setReviewMode(false);
+      setConflicts(result.conflicts);
+    });
+  }
+
+  function resolveAll(action: "skip" | "replace") {
+    if (!conflicts) return;
+    const resolutions: Record<string, "skip" | "replace"> = {};
+    for (const conflict of conflicts) {
+      resolutions[conflict.key] = action;
+    }
+    runImport(resolutions);
+  }
+
   const incomeTotal = rows
     .filter((row) => row.type === "income")
     .reduce((total, row) => total + row.amount, 0);
@@ -139,6 +199,7 @@ export function ImportReview({
 
   const payload = JSON.stringify(
     rows.map((row) => ({
+      key: row.key,
       date: row.date,
       description: row.description,
       amount: row.amount,
@@ -192,7 +253,7 @@ export function ImportReview({
 
   return (
     <>
-      <Card>
+      <Card className="flex max-h-[calc(100dvh-14rem)] flex-col md:max-h-[calc(100dvh-11rem)]">
         <CardHeader>
           <CardTitle>Revisar importação</CardTitle>
           <CardDescription>{infoText}</CardDescription>
@@ -210,13 +271,17 @@ export function ImportReview({
           </CardAction>
         </CardHeader>
 
-        <CardContent>
-          <form action={createImportedTransactions} className="flex flex-col gap-5">
+        <CardContent className="flex min-h-0 flex-1 flex-col">
+          <form
+            ref={formRef}
+            onSubmit={handleSubmit}
+            className="flex min-h-0 flex-1 flex-col gap-5"
+          >
             <input type="hidden" name="transactions" value={payload} />
 
             {/* Banner banco detectado */}
             {bankAccountMatch === "found" ? (
-              <div className="flex items-start gap-2 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+              <div className="flex shrink-0 items-start gap-2 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
                 <Building2 className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
                   Banco detectado:{" "}
@@ -225,7 +290,7 @@ export function ImportReview({
                 </span>
               </div>
             ) : bankAccountMatch === "not-found" ? (
-              <div className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+              <div className="flex shrink-0 items-start justify-between gap-3 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
                 <div className="flex items-start gap-2">
                   <Building2 className="mt-0.5 size-4 shrink-0" />
                   <span>
@@ -250,7 +315,7 @@ export function ImportReview({
             ) : null}
 
             {/* Conta de destino + totais */}
-            <div className="flex flex-col gap-3">
+            <div className="flex shrink-0 flex-col gap-3">
               <Field>
                 <FieldLabel>Conta ou cartão de destino</FieldLabel>
                 <TransactionSourceSelect
@@ -284,7 +349,7 @@ export function ImportReview({
 
             {/* Sugestões de novas categorias */}
             {categorySuggestions.length > 0 ? (
-              <div className="rounded-3xl border border-border bg-muted/30 px-4 py-3">
+              <div className="shrink-0 rounded-3xl border border-border bg-muted/30 px-4 py-3">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <Sparkles className="size-4 text-primary" />
                   Sugestões de novas categorias
@@ -315,11 +380,11 @@ export function ImportReview({
 
             {/* Lista de transações */}
             {rows.length === 0 ? (
-              <div className="flex min-h-32 items-center justify-center rounded-3xl border border-dashed border-border bg-muted/30 px-4 text-center text-sm text-muted-foreground">
+              <div className="flex min-h-32 shrink-0 items-center justify-center rounded-3xl border border-dashed border-border bg-muted/30 px-4 text-center text-sm text-muted-foreground">
                 Todas as transações foram removidas.
               </div>
             ) : (
-              <div className="max-h-[32rem] divide-y divide-border overflow-y-auto rounded-3xl border border-border">
+              <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto rounded-3xl border border-border">
                 {rows.map((row) => {
                   const isIncome = row.type === "income";
 
@@ -400,8 +465,8 @@ export function ImportReview({
 
             <Button
               type="submit"
-              className="w-full sm:w-fit"
-              disabled={rows.length === 0}
+              className="w-full shrink-0 sm:w-fit"
+              disabled={rows.length === 0 || isImporting}
             >
               <UploadCloud className="size-4" />
               Importar {rows.length} {txLabel}
@@ -409,6 +474,154 @@ export function ImportReview({
           </form>
         </CardContent>
       </Card>
+
+      {/* Dialog de conflito com lançamentos manuais (mesma data + valor) */}
+      <AlertDialog
+        open={conflicts !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConflicts(null);
+            setReviewMode(false);
+          }
+        }}
+      >
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {conflicts?.length === 1
+                ? "1 transação parece já existir"
+                : `${conflicts?.length ?? 0} transações parecem já existir`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Encontramos lançamentos com a mesma data e valor já cadastrados —
+              provavelmente criados à mão, com o nome digitado de outro jeito. O
+              que deseja fazer?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {reviewMode ? (
+            <div className="flex max-h-[24rem] flex-col divide-y divide-border overflow-y-auto rounded-2xl border border-border">
+              {conflicts?.map((conflict) => {
+                const decision = decisions[conflict.key] ?? "skip";
+
+                return (
+                  <div
+                    key={conflict.key}
+                    className="flex flex-col gap-2 px-3 py-3"
+                  >
+                    <div className="text-xs text-muted-foreground">
+                      {formatDate(conflict.imported.date)} ·{" "}
+                      {formatCurrency(conflict.imported.amount)}
+                    </div>
+                    <div className="grid gap-1 text-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="shrink-0 text-muted-foreground">
+                          Existente:
+                        </span>
+                        <span className="truncate font-medium">
+                          {conflict.existing.title}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="shrink-0 text-muted-foreground">
+                          Importada:
+                        </span>
+                        <span className="truncate font-medium">
+                          {conflict.imported.title}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={decision === "skip" ? "default" : "outline"}
+                        onClick={() =>
+                          setDecisions((prev) => ({
+                            ...prev,
+                            [conflict.key]: "skip",
+                          }))
+                        }
+                      >
+                        Manter existente
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={decision === "replace" ? "default" : "outline"}
+                        onClick={() =>
+                          setDecisions((prev) => ({
+                            ...prev,
+                            [conflict.key]: "replace",
+                          }))
+                        }
+                      >
+                        Substituir
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex max-h-[16rem] flex-col gap-1 overflow-y-auto rounded-2xl border border-border bg-muted/30 px-3 py-2 text-sm">
+              {conflicts?.map((conflict) => (
+                <div
+                  key={conflict.key}
+                  className="flex items-center justify-between gap-3 py-1"
+                >
+                  <span className="truncate">{conflict.imported.title}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {formatDate(conflict.imported.date)} ·{" "}
+                    {formatCurrency(conflict.imported.amount)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
+            {reviewMode ? (
+              <Button
+                type="button"
+                disabled={isImporting}
+                onClick={() => runImport(decisions)}
+              >
+                Confirmar e importar
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  disabled={isImporting}
+                  onClick={() => resolveAll("skip")}
+                >
+                  Manter as existentes
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isImporting}
+                  onClick={() => resolveAll("replace")}
+                >
+                  Substituir pelas importadas
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={isImporting}
+                  onClick={() => setReviewMode(true)}
+                >
+                  Revisar uma a uma
+                </Button>
+              </>
+            )}
+            <AlertDialogCancel type="button" disabled={isImporting}>
+              Cancelar
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Dialog de criação de conta para banco detectado */}
       <AlertDialog open={createAccountOpen} onOpenChange={setCreateAccountOpen}>
