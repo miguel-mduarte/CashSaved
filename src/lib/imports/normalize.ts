@@ -31,10 +31,11 @@ export function parseDecimalAmount(raw: string): number | null {
 }
 
 // "−R$ 13,00" | "+R$ 4.000,00" | "R$ 1.000,00" -> número assinado (vírgula decimal)
-// Aceita o prefixo "R$", sinal "+"/"-" e o sinal de menos Unicode "−" (U+2212).
+// Aceita o prefixo "R$", sinal "+"/"-" e variantes Unicode de menos: "−" (U+2212),
+// en dash "–" (U+2013) e em dash "—" (U+2014).
 export function parseBrazilianCurrency(raw: string): number | null {
   const trimmed = raw.trim();
-  const isNegative = /^[-−]/.test(trimmed);
+  const isNegative = /^[-−–—]/.test(trimmed);
   const digits = trimmed.replace(/[^\d.,]/g, "");
   const value = parseBrazilianAmount(digits);
 
