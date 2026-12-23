@@ -10,7 +10,10 @@ const env = {
 };
 for (const args of [
   [require.resolve("next/dist/bin/next"), "build"],
-  ["scripts/smoke.mjs"],
+  [
+    "scripts/smoke.mjs",
+    ...(process.argv.includes("--browser") ? ["--browser"] : []),
+  ],
 ]) {
   execFileSync(process.execPath, args, { env, stdio: "inherit" });
 }

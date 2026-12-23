@@ -12,16 +12,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: npm
       - run: npm ci
       - name: Controles, ESLint, tipos, testes, build e rotas
         env:
           QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && github.event.before) || '' }}
         run: npm run check
+      - name: Dependências com alertas altos ou críticos
+        run: npm run audit:deps
+      - name: Login e acessibilidade no build validado
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          NEXT_PUBLIC_SUPABASE_URL: https://ponk.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_exemplo
+        run: node scripts/smoke.mjs --browser

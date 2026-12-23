@@ -11,7 +11,7 @@ const source = join(
   "node_modules",
   "pdfjs-dist",
   "build",
-  "pdf.worker.min.mjs"
+  "pdf.worker.min.mjs",
 );
 const destination = join(root, "public", "pdf.worker.min.mjs");
 

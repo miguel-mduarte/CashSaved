@@ -39,3 +39,25 @@ test("reprova testes omitidos, pendentes, pulados ou abaixo do mínimo", () => {
   ])
     assert.ok(checkSuite({ ...ok, ...delta }, 2).length);
 });
+
+test("não aceita contagem ausente, cancelamento ou token de sessão em arquivo", () => {
+  const stats = { passed: 1, failed: 0, skipped: 0, todo: 0 };
+  assert.ok(checkSuite({ ...stats, cancelled: 1 }, 1).length);
+  assert.ok(checkSuite({}, 1).length);
+  const token = ["eyJ" + "a".repeat(24), "b".repeat(30), "c".repeat(30)].join(
+    ".",
+  );
+  assert.ok(inspectFile("config.ts", token).length);
+});
+
+test("incremento SQL novo precisa vir depois da última migração da base", () => {
+  const last = "database/migrations/20260621_full_schema_reconcile.sql";
+  assert.ok(
+    inspectChange("A", "database/migrations/20260620_anterior.sql", last)
+      .length,
+  );
+  assert.deepEqual(
+    inspectChange("A", "database/migrations/20260622_nova.sql", last),
+    [],
+  );
+});

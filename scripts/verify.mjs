@@ -9,7 +9,10 @@ const paths = git("ls-files", "-z").split("\0").filter(Boolean);
 const errors = [];
 const documents = new Map();
 for (const file of paths) {
-  if (!existsSync(file)) continue;
+  if (!existsSync(file)) {
+    errors.push(file + " · ausente do checkout, confira o índice");
+    continue;
+  }
   if (!lstatSync(file).isFile()) {
     errors.push(`${file} · tipo de arquivo não suportado`);
     continue;
@@ -37,8 +40,8 @@ if (!/^@AGENTS\.md\s*$/m.test(documents.get("CLAUDE.md") ?? "")) {
 }
 for (const [file, content] of documents) {
   if (
-    !file.startsWith("docs/agentes/") &&
-    !["README.md", "AGENTS.md", "WORKFLOW.md"].includes(file)
+    !file.startsWith("docs/") &&
+    !["README.md", "AGENTS.md", "WORKFLOW.md", "DOCUMENTACAO.md"].includes(file)
   )
     continue;
   for (const [, link] of content.matchAll(/\]\(([^)]+)\)/g)) {
@@ -88,11 +91,23 @@ const changeList = git(
   base,
   "--",
 ).split("\0");
+const lastMigration = git(
+  "ls-tree",
+  "-r",
+  "--name-only",
+  base,
+  "--",
+  "database/migrations",
+)
+  .split("\n")
+  .filter((file) => file.endsWith(".sql"))
+  .sort()
+  .at(-1);
 const changed = [];
 for (let i = 0; i + 1 < changeList.length; i += 2) {
   const file = changeList[i + 1];
   changed.push(file);
-  errors.push(...inspectChange(changeList[i], file));
+  errors.push(...inspectChange(changeList[i], file, lastMigration));
 }
 try {
   git("diff", "--check", base, "--");

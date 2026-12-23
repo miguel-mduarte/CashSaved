@@ -33,7 +33,7 @@ Princípios de produto:
 Padrões de arquitetura:
 
 - **Server Actions** em `src/actions/<domínio>.ts` para mutações financeiras. A saída de sessão fica em `src/components/dashboard/actions.ts`.
-- **Auth gate único** no `src/app/dashboard/layout.tsx` (não por página).
+- **Sessão** verificada no middleware, no layout do dashboard, nas páginas que consultam dados privados e nas ações.
 - **RLS** em todas as tabelas de usuário (`auth.uid() = user_id`).
 - **Tipos de domínio** centralizados em `src/types/<domínio>.ts`.
 - **Valores monetários** como `numeric(12,2)`; convenção de transação: `amount` sempre positivo + `type` (`income`/`expense`) carrega o sinal.
@@ -82,7 +82,7 @@ Ajuda           → /dashboard/help
 Sair
 ```
 
-> "Configurações" foi removida da sidebar e vive apenas no menu do usuário (a página segue existindo como placeholder).
+> Configurações oferece tema funcional. Idioma, moeda e ajustes de acessibilidade estão sinalizados como futuros.
 
 ---
 
@@ -181,7 +181,7 @@ Projeta os próximos **12 meses** combinando transações reais + receitas/despe
   - A tabela `profiles` é a **fonte de verdade** de nome/foto (o metadata do OAuth é apenas fallback).
 - **Tema** claro/escuro:
   - Classe `dark` no `<html>` + `localStorage` (`theme`).
-  - `ThemeScript` aplica o tema **antes da pintura** (sem flash); padrão escuro.
+  - `Script no layout raiz` aplica o tema **antes da pintura** (sem flash); padrão escuro.
   - Hook `useTheme` (`src/components/theme/use-theme.ts`) lê o estado via `useSyncExternalStore`.
 - **Ajuda** (`/dashboard/help`): contato de suporte + FAQ.
 
@@ -236,9 +236,6 @@ Convenções:
 | `20260619_avatars_storage.sql` | Bucket `avatars` + policies de Storage |
 | `20260620_forecast_yearly.sql` | Recorrência anual |
 | `20260620_planned_expense_interval.sql` | Intervalo de recorrência (a cada N meses) |
-
----
-
 | `20260620_transactions_external_id.sql` | Deduplicação por identificador |
 | `20260621_full_schema_reconcile.sql` | Reconciliação consolidada |
 
@@ -255,7 +252,7 @@ src/
 ├── components/
 │   ├── accounts/  categories/  dashboard/  forecast/
 │   ├── imports/   investments/ transactions/
-│   ├── theme/          # ThemeScript + useTheme
+│   ├── theme/          # Script no layout raiz + useTheme
 │   └── ui/             # Design system (shadcn/ui)
 ├── lib/
 │   ├── imports/        # detect-bank, normalize, parsers, parse-*
