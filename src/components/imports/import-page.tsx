@@ -38,18 +38,6 @@ type ImportPageProps = {
   history: CategoryHistoryItem[];
 };
 
-function defaultSourceValue(accounts: Account[], cards: CreditCard[]) {
-  if (accounts.length > 0) {
-    return `account:${accounts[0].id}`;
-  }
-
-  if (cards.length > 0) {
-    return `card:${cards[0].id}`;
-  }
-
-  return "none";
-}
-
 function normalizeBank(name: string) {
   return name
     .normalize("NFD")
@@ -62,12 +50,8 @@ function findBankAccount(accounts: Account[], bank: string | null) {
   if (!bank) return null;
 
   const key = normalizeBank(bank);
-  // "mercado-pago" → "mercadopago", "nubank" → "nubank", etc.
-  return (
-    accounts.find((a) => a.bank && normalizeBank(a.bank).includes(key)) ??
-    accounts.find((a) => a.bank && key.includes(normalizeBank(a.bank))) ??
-    null
-  );
+  const matches = accounts.filter(a => a.bank && normalizeBank(a.bank) === key);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function ImportPage({
@@ -80,9 +64,7 @@ export function ImportPage({
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
   const [rows, setRows] = useState<ReviewRow[] | null>(null);
   const [bank, setBank] = useState<string | null>(null);
-  const [defaultSource, setDefaultSource] = useState(() =>
-    defaultSourceValue(initialAccounts, cards)
-  );
+  const [defaultSource, setDefaultSource] = useState("");
   const [bankAccountMatch, setBankAccountMatch] = useState<
     "found" | "not-found" | null
   >(null);
@@ -153,7 +135,7 @@ export function ImportPage({
 
     setBank(result.bank);
 
-    // Tenta pré-selecionar conta correspondente ao banco detectado.
+    setDefaultSource("");
     const matchingAccount = findBankAccount(accounts, result.bank);
     if (matchingAccount) {
       setDefaultSource(`account:${matchingAccount.id}`);
@@ -205,6 +187,7 @@ export function ImportPage({
       [...prev, account].sort((a, b) => a.name.localeCompare(b.name))
     );
     setDefaultSource(`account:${account.id}`);
+    setBankAccountMatch(null);
     setBankAccountMatch("found");
   }
 
@@ -233,7 +216,7 @@ export function ImportPage({
     setRows(null);
     setBank(null);
     setBankAccountMatch(null);
-    setDefaultSource(defaultSourceValue(accounts, cards));
+    setDefaultSource("");
     setError(null);
   }
 
@@ -242,6 +225,7 @@ export function ImportPage({
 
     return (
       <ImportReview
+        key={defaultSource}
         rows={rows}
         categories={categories}
         accounts={accounts}
@@ -269,7 +253,7 @@ export function ImportPage({
       <CardContent className="flex flex-col gap-4">
         <FileDropzone onFile={handleFile} />
         {error ? (
-          <div className="flex items-start gap-2 rounded-3xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <div role="alert" className="flex items-start gap-2 rounded-3xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>

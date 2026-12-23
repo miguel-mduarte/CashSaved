@@ -106,7 +106,12 @@ export function ImportReview({
   const [isCreatingNewCategory, startCreatingNewCategory] = useTransition();
 
   const formRef = useRef<HTMLFormElement>(null);
-  const [analysisFailed, setAnalysisFailed] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+  const [source, setSource] = useState(defaultSource);
+  const [confirmed, setConfirmed] = useState(false);
+  const needsConfirmation = bankAccountMatch === "found" && source === defaultSource && !confirmed;
+  const canImport = Boolean(source) && !needsConfirmation && rows.length > 0;
+
   const [isImporting, startImport] = useTransition();
   const [conflicts, setConflicts] = useState<ImportConflict[] | null>(null);
   const [reviewMode, setReviewMode] = useState(false);
@@ -116,7 +121,7 @@ export function ImportReview({
 
   function runImport(resolutions?: Record<string, "skip" | "replace">) {
     const form = formRef.current;
-    if (!form) return;
+    if (!form || !canImport) return;
 
     const data = new FormData(form);
     if (!conflicts || !resolutions) return;
@@ -127,24 +132,27 @@ export function ImportReview({
 
     setConflicts(null);
     startImport(async () => {
-      await createImportedTransactions(data);
+      const failure = await createImportedTransactions(data);
+      if (failure) setAnalysisError(failure.message);
     });
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canImport) return;
     const data = new FormData(event.currentTarget);
 
     startImport(async () => {
-      setAnalysisFailed(false);
+      setAnalysisError("");
       const result = await analyzeImportConflicts(data);
 
       if (!result.ok) {
-        setAnalysisFailed(true);
+        setAnalysisError(result.message ?? "A análise falhou. Confira os dados e tente novamente.");
         return;
       }
       if (result.conflicts.length === 0) {
-        await createImportedTransactions(data);
+        const failure = await createImportedTransactions(data);
+        if (failure) setAnalysisError(failure.message);
         return;
       }
 
@@ -286,9 +294,7 @@ export function ImportReview({
           >
             <input type="hidden" name="transactions" value={payload} />
 
-            {analysisFailed && (
-              <p role="alert">A análise falhou. Confira os dados e tente novamente. Nenhum lançamento foi alterado.</p>
-            )}
+            {analysisError && <p role="alert">{analysisError}</p>}
 
             {/* Banner banco detectado */}
             {bankAccountMatch === "found" ? (
@@ -297,19 +303,23 @@ export function ImportReview({
                 <span>
                   Banco detectado:{" "}
                   <span className="font-medium capitalize">{bankDisplayName}</span>
-                  . A conta correspondente foi pré-selecionada abaixo.
+                  . Confira a conta sugerida.
+                  {source === defaultSource && (
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={confirmed} disabled={isImporting}
+                        onChange={e => setConfirmed(e.target.checked)} />
+                      Confirmo a conta sugerida
+                    </label>
+                  )}
                 </span>
               </div>
-            ) : bankAccountMatch === "not-found" ? (
+            ) : bankAccountMatch === "not-found" || (!accounts.length && !cards.length) ? (
               <div className="flex shrink-0 items-start justify-between gap-3 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
                 <div className="flex items-start gap-2">
                   <Building2 className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    Banco detectado:{" "}
-                    <span className="font-medium capitalize text-foreground">
-                      {bankDisplayName}
-                    </span>
-                    . Nenhuma conta cadastrada para este banco.
+                    {bankDisplayName && <span className="font-medium capitalize">{bankDisplayName}. </span>}
+                    Selecione o destino ou crie uma conta.
                   </span>
                 </div>
                 <Button
@@ -330,7 +340,15 @@ export function ImportReview({
               <Field>
                 <FieldLabel>Conta ou cartão de destino</FieldLabel>
                 <TransactionSourceSelect
-                  key={defaultSource}
+                  required
+                  disabled={isImporting}
+                  onChange={value => {
+                    setSource(value);
+                    setConfirmed(false);
+                    setConflicts(null);
+                    setDecisions({});
+                    setAnalysisError("");
+                  }}
                   accounts={accounts}
                   cards={cards}
                   defaultValue={defaultSource}
@@ -477,7 +495,7 @@ export function ImportReview({
             <Button
               type="submit"
               className="w-full shrink-0 sm:w-fit"
-              disabled={rows.length === 0 || isImporting}
+              disabled={!canImport || isImporting}
             >
               <UploadCloud className="size-4" />
               Importar {rows.length} {txLabel}

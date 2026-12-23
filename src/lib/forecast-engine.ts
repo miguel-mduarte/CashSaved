@@ -25,9 +25,7 @@ function monthKey(date: Date) {
 }
 
 function dateFromValue(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  return new Date(year, month - 1, day);
+  return new Date(`${value}T00:00:00`);
 }
 
 function amount(value: number | string) {

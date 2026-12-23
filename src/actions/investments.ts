@@ -1,4 +1,5 @@
 "use server";
+import { isCivilDate } from "@/lib/civil-date";
 import { parseMoney } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
@@ -28,10 +29,6 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value
   );
-}
-
-function isValidDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 function isAssetType(value: string): value is AssetType {
@@ -109,7 +106,7 @@ export async function createInvestmentOperation(formData: FormData) {
     !assetName ||
     !isAssetType(assetType) ||
     !market ||
-    !isValidDate(transactionDate) ||
+    !isCivilDate(transactionDate) ||
     fees === null ||
     rawPrice === null ||
     (operationType !== "dividend" && rawQuantity === null)

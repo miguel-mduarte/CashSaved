@@ -46,6 +46,7 @@ export function parseOfx(content: string, { strict = false } = {}): ImportedTran
     }
 
     const transaction = toImportedTransaction({
+      position: strict ? index + 1 : undefined,
       date: dateRaw ? parseOfxDate(dateRaw) : null,
       description,
       signedAmount,

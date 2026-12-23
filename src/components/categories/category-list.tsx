@@ -63,10 +63,10 @@ function EditCategoryForm({
     if (!onSuccess) return;
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    onSuccess();
     startTransition(async () => {
       const result = await updateCategoryAction(formData);
-      if (!result.ok) toast.error("Não foi possível atualizar a categoria.");
+      if (result.ok) onSuccess();
+      else toast.error(result.inUse ? "Esta categoria já tem lançamentos. Crie outra categoria para usar um tipo diferente." : "Não foi possível atualizar a categoria.");
     });
   }
 

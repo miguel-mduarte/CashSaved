@@ -342,9 +342,24 @@ alter table public.transactions add constraint transactions_account_id_fkey
 alter table public.transactions add constraint transactions_credit_card_id_fkey
   foreign key (user_id, credit_card_id) references public.credit_cards(user_id, id)
   on delete set null (credit_card_id);
+alter table public.categories add constraint categories_owner_id_type_key
+  unique (user_id, id, type);
 alter table public.transactions add constraint transactions_category_id_fkey
-  foreign key (user_id, category_id) references public.categories(user_id, id)
+  foreign key (user_id, category_id, type)
+  references public.categories(user_id, id, type)
   on delete set null (category_id);
+alter table public.transactions add constraint transactions_civil_dates
+  check (transaction_date between date '0001-01-01' and date '9999-12-31');
+alter table public.investment_transactions add constraint investment_transactions_civil_dates
+  check (transaction_date between date '0001-01-01' and date '9999-12-31');
+alter table public.planned_expenses add constraint planned_expenses_civil_dates
+  check (expected_date between date '0001-01-01' and date '9999-12-31'
+    and recurrence_end_date between date '0001-01-01' and date '9999-12-31');
+alter table public.planned_expense_overrides add constraint planned_expense_overrides_civil_dates
+  check (month between date '0001-01-01' and date '9999-12-31'
+    and expected_date between date '0001-01-01' and date '9999-12-31'
+    and date_trunc('month', expected_date)::date = month);
+
 alter table public.investment_transactions add constraint investment_transactions_portfolio_id_fkey
   foreign key (user_id, portfolio_id) references public.portfolios(user_id, id)
   on delete cascade;
@@ -868,6 +883,32 @@ begin
        or r.amount <> trunc(r.amount, 2)
   ) then
     raise exception 'Invalid monetary amount' using errcode = '22003';
+  end if;
+
+  -- Conferir o lote inteiro antes de qualquer substituição ou filtro de duplicatas.
+  if exists (
+    select 1 from jsonb_to_recordset(p_rows) as r(
+      transaction_date text, account_id uuid, credit_card_id uuid
+    )
+    where num_nonnulls(r.account_id, r.credit_card_id) <> 1
+       or r.account_id is distinct from (p_rows->0->>'account_id')::uuid
+       or r.credit_card_id is distinct from (p_rows->0->>'credit_card_id')::uuid
+       or r.transaction_date is null
+       or r.transaction_date !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or not pg_input_is_valid(r.transaction_date, 'date')
+  ) then
+    raise exception 'Invalid import date or destination' using errcode = '22023';
+  end if;
+
+  -- A FK também protege contra uma alteração concorrente após esta leitura.
+  if exists (
+    select 1 from jsonb_to_recordset(p_rows) as r(category_id uuid, type text)
+    where r.category_id is not null and not exists (
+      select 1 from public.categories c
+      where c.user_id = owner_id and c.id = r.category_id and c.type = r.type
+    )
+  ) then
+    raise exception 'Invalid import category' using errcode = '23503';
   end if;
 
   -- Serializa importações do mesmo titular antes de reavaliar duplicatas.

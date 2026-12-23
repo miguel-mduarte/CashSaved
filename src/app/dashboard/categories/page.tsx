@@ -21,6 +21,7 @@ const statusMessages: Record<string, string> = {
   "bulk-deleted": "Categorias excluídas com sucesso.",
   invalid: "Revise os campos e tente novamente.",
   "not-found": "Categoria não encontrada.",
+  "in-use": "Esta categoria já tem lançamentos. Crie outra categoria para usar um tipo diferente.",
   error: "Não foi possível concluir a operação agora.",
 };
 

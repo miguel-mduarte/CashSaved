@@ -34,6 +34,8 @@ Propor operação transacional no banco sob o papel do usuário, com verificaç�
 
 ### D3 e D4 · Dinheiro, datas e contratos
 
+D4 foi reproduzido em 098521c. A perda de linha ocorria no leitor antes de parseRows, que já recusava lotes parcialmente válidos. A tela também oferecia Sem vínculo. A [decisão 004](adr/004-datas-e-vinculos.md) substitui as premissas anteriores para novas importações.
+
 A evidência de D3 abaixo descreve a base anterior. A [decisão 003](adr/003-precisao-monetaria.md) registra a correção local e os limites de implantação.
 
 - Com base zerada por 12 meses, R$ 0,03 em seis parcelas gera cinco de R$ 0,01 e uma de menos R$ 0,02 em simulateInstallment. affectedMonths omite o valor negativo. É um defeito reproduzido no motor. Aprovar rejeição de prazos inviáveis ou distribuição por quociente e resto em centavos. Testar conservação, não negatividade e meses fora da janela.

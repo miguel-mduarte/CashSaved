@@ -329,7 +329,14 @@ async function atomicImport(db) {
         JSON.stringify(rows),
       ])
     ).rows[0].saved;
+  const account_id = (await db.query("select id from accounts limit 1")).rows[0]
+    .id;
+  await db.query(
+    "update transactions set account_id=$1 where external_id='001'",
+    [account_id],
+  );
   const item = {
+    account_id,
     title: "Loja",
     type: "expense",
     amount: 10.25,
@@ -363,7 +370,10 @@ async function atomicImport(db) {
       { code: "23514" },
     );
   }
-  // Erro de FK na segunda linha após remoção deve desfazer o lote inteiro.
+  // Falha depois da remoção deve desfazer o lote inteiro.
+  await assert.rejects(rpc([replace, { ...item, title: null }]), {
+    code: "23502",
+  });
   await assert.rejects(rpc([replace, { ...item, category_id: bia }]), {
     code: "23503",
   });
@@ -410,4 +420,81 @@ test("D3 • migração conserva transação legada e bloqueia nova fração de 
   await db.exec(
     "alter table transactions validate constraint transactions_amount_money",
   );
+});
+
+test("D4 • categoria, origem e mês do ajuste no banco", async (t) => {
+  const db = await database(t);
+  await db.exec(read("schema.sql"));
+  await db.exec("insert into profiles(id) select id from auth.users");
+  await login(db, ana);
+  const id = async (sql) => (await db.query(sql + " returning id")).rows[0].id;
+  const category = await id(
+    "insert into categories(user_id,name,type) values(auth.uid(),'D4','expense')",
+  );
+  const account = await id(
+    "insert into accounts(user_id,name,type) values(auth.uid(),'A','cash')",
+  );
+  const card = await id(
+    "insert into credit_cards(user_id,name,account_id) select auth.uid(),'C',id from accounts",
+  );
+  const row = {
+    title: "A",
+    type: "expense",
+    amount: 10,
+    transaction_date: "2028-02-29",
+  };
+  const rpc = (rows) =>
+    db.query("select public.import_transactions($1::jsonb) as n", [
+      JSON.stringify(rows),
+    ]);
+  const item = { ...row, account_id: account };
+  for (const batch of [
+    [row],
+    [{ ...item, credit_card_id: card }],
+    [item, { ...row, credit_card_id: card }],
+    [{ ...item, transaction_date: "2027-02-29" }],
+    [{ ...item, transaction_date: "tomorrow" }],
+  ])
+    await assert.rejects(rpc(batch), { code: "22023" });
+  assert.equal((await rpc([{ ...item, category_id: category }])).rows[0].n, 1);
+  await assert.rejects(
+    rpc([{ ...item, category_id: category, type: "income" }]),
+    { code: "23503" },
+  );
+  await assert.rejects(rpc([{ ...item, category_id: bia }]), { code: "23503" });
+  await assert.rejects(db.exec("update categories set type='income'"), {
+    code: "23503",
+  });
+  await assert.rejects(db.exec("update transactions set type='income'"), {
+    code: "23503",
+  });
+  await db.exec(
+    "update categories set name='Novo',color='#000000'; delete from categories;delete from accounts",
+  );
+  assert.deepEqual(
+    (await db.query("select account_id,category_id,type from transactions"))
+      .rows,
+    [{ account_id: null, category_id: null, type: "expense" }],
+  );
+  await db.query(insert, [ana]);
+  const other = await id(
+    "insert into accounts(user_id,name,type) values(auth.uid(),'B','cash')",
+  );
+  const otherCard = await id(
+    "insert into credit_cards(user_id,name,account_id) select auth.uid(),'D',id from accounts",
+  );
+  assert.equal(
+    (await rpc([{ ...row, credit_card_id: otherCard }])).rows[0].n,
+    1,
+  );
+  assert.ok(other);
+  const plan = await id(
+    "insert into planned_expenses(user_id,title,amount,expected_date,recurrence) values(auth.uid(),'Plano',10,'2028-01-31','monthly')",
+  );
+  const adjust =
+    "insert into planned_expense_overrides(user_id,planned_expense_id,month,expected_date) values(auth.uid(),$1,'2028-02-01',$2)";
+  await assert.rejects(db.query(adjust, [plan, "2028-03-01"]), {
+    code: "23514",
+  });
+  await db.query(adjust, [plan, "2028-02-29"]);
 });

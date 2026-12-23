@@ -81,7 +81,22 @@ export async function review(url, key, session, read, db) {
           "Data Lançamento;Histórico;Descrição;Valor;Saldo\n29/02/2028;Pix;Revisado;-10,25;0",
         ),
       });
-      await page.getByRole("button", { name: /Importar 1 transação/i }).click();
+      const submit = page.getByRole("button", {
+        name: /Importar 1 transação/i,
+      });
+      await submit.waitFor();
+      assert.ok(await submit.isDisabled());
+      if (stale) {
+        await page
+          .getByRole("combobox", { name: "Conta ou cartão de destino" })
+          .click();
+        await page.getByRole("option", { name: /Teste/ }).click();
+      } else {
+        await page
+          .getByRole("checkbox", { name: "Confirmo a conta sugerida" })
+          .check();
+      }
+      await submit.click();
       const replace = page.getByRole("button", {
         name: "Substituir pelas importadas",
       });
@@ -100,7 +115,21 @@ export async function review(url, key, session, read, db) {
       );
       assert.equal((await read()).title, stale ? "Editado" : "Revisado");
     }
+    await page.goto(origin + "/dashboard/import");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "datas.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Data,Valor,Identificador,Descrição\n28/02/2027,10,01,A\n29/02/2027,-5,02,B",
+      ),
+    });
+    await page.getByText(/Data inválida no extrato.*linha 3/).waitFor();
     await confirm(true);
+    const update = await db
+      .from("accounts")
+      .update({ bank: "Inter" })
+      .eq("name", "Teste");
+    assert.ok(!update.error);
     await confirm(false);
     console.log(
       "Revisão autenticada: edição concorrente preservada e substituição confirmada.",

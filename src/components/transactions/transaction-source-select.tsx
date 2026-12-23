@@ -13,20 +13,27 @@ type TransactionSourceSelectProps = {
   accounts: Account[];
   cards: CreditCard[];
   defaultValue?: string;
+  required?: boolean;
+  disabled?: boolean;
+  onChange?: (value: string) => void;
 };
 
 export function TransactionSourceSelect({
   accounts,
   cards,
   defaultValue,
+  required = false,
+  disabled,
+  onChange,
 }: TransactionSourceSelectProps) {
   return (
-    <Select name="source" defaultValue={defaultValue ?? "none"}>
-      <SelectTrigger>
-        <SelectValue placeholder="Sem vínculo" />
+    <Select name="source" required={required} disabled={disabled}
+      defaultValue={defaultValue ?? (required ? "" : "none")} onValueChange={onChange}>
+      <SelectTrigger aria-label={required ? "Conta ou cartão de destino" : "Origem"}>
+        <SelectValue placeholder={required ? "Selecione o destino" : "Sem vínculo"} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="none">Sem vínculo</SelectItem>
+        {!required && <SelectItem value="none">Sem vínculo</SelectItem>}
 
         {accounts.length > 0 ? (
           <SelectGroup>

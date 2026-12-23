@@ -2,6 +2,7 @@ import { splitCsvLine, splitLines } from "@/lib/imports/parse-csv";
 import {
   parseBrazilianDate,
   parseDecimalAmount,
+  StatementRowError,
   toImportedTransaction,
 } from "@/lib/imports/normalize";
 import type { ImportedTransaction } from "@/types/import";
@@ -19,7 +20,7 @@ export function parseNubankCsv(content: string): ImportedTransaction[] {
     const columns = splitCsvLine(line, ",");
 
     if (columns.length < 4) {
-      continue;
+      throw new StatementRowError(index + 1);
     }
 
     const [data, valor, identificador, descricao] = columns;
@@ -29,6 +30,7 @@ export function parseNubankCsv(content: string): ImportedTransaction[] {
     }
 
     const transaction = toImportedTransaction({
+      position: index + 1,
       date: parseBrazilianDate(data),
       description: descricao,
       signedAmount: parseDecimalAmount(valor, index + 1),

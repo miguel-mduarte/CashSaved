@@ -1,4 +1,5 @@
 "use client";
+import { isCivilDate } from "@/lib/civil-date";
 import { maxMoney } from "@/lib/money";
 
 import {
@@ -30,10 +31,6 @@ import { cn } from "@/lib/utils";
 import type { ForecastMonth } from "@/types/forecast";
 import { forecastRiskLabels } from "@/types/forecast";
 import type { BetterStartMonth, InstallmentScenario } from "@/types/installment";
-
-function isValidDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
 
 function installmentLabel(installments: number) {
   return installments === 1 ? "À vista" : `${installments}x`;
@@ -277,7 +274,7 @@ export function InstallmentSimulator({
   }, [customCount, invalidTerm]);
 
   const comparison = useMemo(() => {
-    if (amount <= 0 || amount > maxMoney || !isValidDate(purchaseDate)) {
+    if (amount <= 0 || amount > maxMoney || !isCivilDate(purchaseDate)) {
       return null;
     }
 

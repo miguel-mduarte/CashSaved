@@ -154,7 +154,7 @@ export async function updateCategory(formData: FormData) {
     .eq("user_id", user.id);
 
   if (error) {
-    console.error("Failed to update category", error);
+    if (error.code === "23503") redirect("/dashboard/categories?status=in-use");
     redirect("/dashboard/categories?status=error");
   }
 
@@ -251,7 +251,7 @@ export async function bulkDeleteCategoriesByIds(
 
 export async function updateCategoryAction(
   formData: FormData
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: boolean; inUse?: boolean }> {
   const id = normalizeText(formData.get("id"));
   const name = normalizeText(formData.get("name"));
   const color = normalizeText(formData.get("color"));
@@ -274,7 +274,7 @@ export async function updateCategoryAction(
     .eq("id", id)
     .eq("user_id", user.id);
 
-  if (error || !count) return { ok: false };
+  if (error || !count) return { ok: false, inUse: error?.code === "23503" };
   refreshCategoryData();
   return { ok: true };
 }

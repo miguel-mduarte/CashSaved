@@ -1,6 +1,7 @@
 import { splitLines } from "@/lib/imports/parse-csv";
 import {
   parseBrazilianCurrency,
+  StatementRowError,
   toImportedTransaction,
 } from "@/lib/imports/normalize";
 import type { ImportedTransaction } from "@/types/import";
@@ -20,6 +21,7 @@ const DATE_PREFIX = /^(\d{2})-(\d{2})-(\d{4})/;
 
 export function parseMercadoPagoPdf(content: string): ImportedTransaction[] {
   const transactions: ImportedTransaction[] = [];
+  let startLine = 0;
   let buffer: string[] = [];
   let started = false;
 
@@ -40,11 +42,13 @@ export function parseMercadoPagoPdf(content: string): ImportedTransaction[] {
     }
 
     if (DATE_PREFIX.test(line)) {
-      // Nova transação: descarta qualquer ruído acumulado entre blocos.
+      if (buffer.length) throw new StatementRowError(startLine);
+      startLine = index + 1;
       buffer = [line];
     } else if (buffer.length > 0) {
       buffer.push(line);
     } else {
+      if (TERMINATOR.test(line)) throw new StatementRowError(index + 1, "Data ausente");
       continue;
     }
 
@@ -62,6 +66,7 @@ export function parseMercadoPagoPdf(content: string): ImportedTransaction[] {
       const description = text.slice(dateMatch[0].length, terminator.index).trim();
 
       const transaction = toImportedTransaction({
+        position: startLine,
         date: `${year}-${month}-${day}`,
         description,
         signedAmount: parseBrazilianCurrency(terminator[2], index + 1),
@@ -76,5 +81,6 @@ export function parseMercadoPagoPdf(content: string): ImportedTransaction[] {
     buffer = [];
   }
 
+  if (buffer.length) throw new StatementRowError(startLine);
   return transactions;
 }
