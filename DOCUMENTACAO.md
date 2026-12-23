@@ -139,8 +139,8 @@ Fluxo: **Upload → Detecção do banco → Parser → Normalização → Catego
 - **Normalização** (`normalize.ts`): datas BR/ISO/OFX, valores BR (`parseBrazilianAmount`), moeda com `R$` e sinal Unicode (`parseBrazilianCurrency`).
 - **Categorização automática** (`categorize.ts`): aprende do histórico já categorizado do usuário e cai para regras estáticas; limpa ruído bancário antes de casar; só sugere categorias do mesmo tipo.
 - **Tela de revisão**: lista editável com categoria por linha, remoção, contagem de categorizadas e escolha obrigatória de **conta/cartão de destino**.
-- **Conflitos** por conteúdo para CSV e índice único parcial por usuário e external_id para OFX/PDF.
-- **Inserção em lote** (`createImportedTransactions`) revalida cada linha e valida posse de categorias/destino (limite de 5000 linhas).
+- **Conflitos** por conteúdo para linhas sem identificador. Quando presente, o identificador externo tem precedência, inclusive no CSV Nubank. O índice único parcial combina usuário e external_id, sem separar contas.
+- **Inserção em lote** (`createImportedTransactions`, até 5000 linhas). O servidor pode descartar linhas inválidas e remover categorias não reconhecidas. A substituição exclui antes de inserir em outra chamada. Veja [D2 e D4](docs/auditoria-qualidade.md).
 
 Detalhes técnicos do PDF (Mercado Pago):
 - Texto extraído no navegador via `pdfjs-dist`, preservando a **ordem do content-stream** (reconstruir por geometria embaralharia as colunas Valor/Saldo).
@@ -178,7 +178,7 @@ Projeta os próximos **12 meses** combinando transações reais + receitas/despe
 - **Perfil** (`profile-dialog.tsx`): edita **nome** e **foto**; exibe **e-mail** e **data de criação da conta** (somente leitura).
   - Foto enviada para o bucket Storage `avatars` (`<user_id>/<timestamp>`); URL pública salva em `profiles.avatar_url`.
   - Server Action `src/actions/profile.ts` (`updateProfile`) atualiza `profiles` e revalida o layout.
-  - A tabela `profiles` é a **fonte de verdade** de nome/foto (o metadata do OAuth é apenas fallback).
+  - O layout usa `profiles` para nome e foto, com fallback do OAuth. A saudação da visão geral ainda consulta diretamente os metadados ou o e-mail.
 - **Tema** claro/escuro:
   - Classe `dark` no `<html>` + `localStorage` (`theme`).
   - `Script no layout raiz` aplica o tema **antes da pintura** (sem flash); padrão escuro.
@@ -209,13 +209,14 @@ Convenções:
 
 - Toda tabela de usuário referencia `profiles(id)` com `on delete cascade`.
 - `updated_at` mantido por trigger `update_updated_at_column()`.
-- Transação tem `account_id` **ou** `credit_card_id` (constraint `transactions_single_source_check`).
+- Transação admite nenhuma origem ou apenas uma entre `account_id` e `credit_card_id` (constraint `transactions_single_source_check`).
 
 ---
 
 ## 7. Segurança
 
 - **RLS** habilitado em todas as tabelas de usuário; políticas baseadas em `auth.uid()` (select/insert/update/delete do próprio dado).
+- O isolamento de linhas por RLS não garante que referências entre tabelas pertençam ao mesmo titular. Veja [D1](docs/backlog.md).
 - **Grants** explícitos para `authenticated`.
 - **Storage**: bucket público `avatars`; políticas permitem que cada usuário gerencie apenas objetos sob a pasta com o próprio id (`(storage.foldername(name))[1] = auth.uid()::text`).
 - Extratos importados são processados no cliente e **não** são armazenados.
