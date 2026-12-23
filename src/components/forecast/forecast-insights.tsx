@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Info, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, Info, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ForecastMonth } from "@/types/forecast";
 
