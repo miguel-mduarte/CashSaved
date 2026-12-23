@@ -1,3 +1,5 @@
+> Planejamento histórico. Veja [estado implementado](DOCUMENTACAO.md) e [prioridades atuais](docs/backlog.md).
+
 Se essa documentação reflete o estado real do projeto, então você está MUITO mais avançado do que quando começamos a discutir o roadmap.
 
 Na prática, o MVP financeiro principal está quase completo. A própria documentação lista como próximos passos: simulador de parcelamento, melhor mês para comprar, memória financeira, recorrências na importação, cotações e melhorias de investimentos. 

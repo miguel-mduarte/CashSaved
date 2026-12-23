@@ -1,14 +1,14 @@
-# CashSaved — Documentação do Projeto
+# Ponk — Documentação do Projeto
 
 Estado atual do produto, telas, features e arquitetura. Documento de referência para o estado do MVP.
 
-> Última atualização: junho/2026 · Branch de desenvolvimento: `develop`
+> Referência técnica inicial 3da8338 · Branch de desenvolvimento: `develop`
 
 ---
 
 ## 1. Visão geral
 
-CashSaved é uma plataforma de gestão financeira pessoal (SaaS) cujo objetivo é evoluir de um gestor financeiro para um **assistente financeiro inteligente**. O MVP cobre o ciclo completo: cadastrar/importar transações, organizar por categorias e contas, acompanhar investimentos e **projetar o futuro financeiro** (previsão de saldo e comprometimento de renda).
+Ponk é uma plataforma de gestão financeira pessoal (SaaS) cujo objetivo é evoluir de um gestor financeiro para um **assistente financeiro inteligente**. O MVP cobre o ciclo completo: cadastrar/importar transações, organizar por categorias e contas, acompanhar investimentos e **projetar o futuro financeiro** (previsão de saldo e comprometimento de renda).
 
 Princípios de produto:
 
@@ -32,7 +32,7 @@ Princípios de produto:
 
 Padrões de arquitetura:
 
-- **Server Actions** para toda mutação (`src/actions/<domínio>.ts`), nunca dentro de `components/`.
+- **Server Actions** em `src/actions/<domínio>.ts` para mutações financeiras. A saída de sessão fica em `src/components/dashboard/actions.ts`.
 - **Auth gate único** no `src/app/dashboard/layout.tsx` (não por página).
 - **RLS** em todas as tabelas de usuário (`auth.uid() = user_id`).
 - **Tipos de domínio** centralizados em `src/types/<domínio>.ts`.
@@ -55,13 +55,15 @@ Padrões de arquitetura:
 
 ### Sidebar (menu lateral)
 
-Layout responsivo: sidebar fixa em `≥md`, Sheet lateral em telas menores. Itens centralizados em `src/components/dashboard/nav-items.ts`:
+Layout responsivo: sidebar fixa em `≥md`, barra inferior e hub Mais em telas menores. Itens centralizados em `src/components/dashboard/nav-items.ts`:
 
 | Tela | Rota | Descrição |
 | --- | --- | --- |
 | Visão geral | `/dashboard` | Resumo financeiro do mês |
 | Transações | `/dashboard/transactions` | Lançamentos manuais + filtros |
 | Previsão | `/dashboard/forecast` | Projeção de saldo e comprometimento |
+| Simulador | `/dashboard/simulator` | Compara prazos e sugere outro mês sem gravar |
+| Mais | `/dashboard/more` | Destinos secundários |
 | Categorias | `/dashboard/categories` | Categorias de entrada/saída |
 | Investimentos | `/dashboard/investments` | Carteiras e operações |
 | Contas | `/dashboard/accounts` | Contas bancárias e cartões |
@@ -88,7 +90,7 @@ Sair
 
 ### 5.1 Visão geral (Dashboard)
 
-- Cards de resumo do mês com `border-b-4` colorido (`--success` / `--destructive`) e ícone tonal.
+- BalanceHero com seleção de mês e ocultação de valores, atalhos e seções recolhíveis.
 - Métricas calculadas em `src/lib/financial-metrics.ts`, sobre o intervalo `[início do mês, início do próximo mês)`.
 - Componente: `src/components/dashboard/financial-overview.tsx`.
 
@@ -97,7 +99,7 @@ Sair
 - CRUD completo de lançamentos (`src/actions/transactions.ts`).
 - Convenção: `amount` positivo + `type` (`income`/`expense`).
 - Cada transação pode ser vinculada a **uma conta OU um cartão** (nunca os dois).
-- Componentes: `transaction-form`, `transaction-list`, `edit-transaction-dialog`, `delete-transaction-button`, `transaction-filters`, `transaction-category-select`, `transaction-source-select`.
+- Componentes: `transaction-form`, `transaction-list`, `edit-transaction-form`, `row-actions`, `transaction-filters`, `transaction-category-select`, `transaction-source-select`.
 - Categorias filtradas pelo tipo selecionado (receita mostra só categorias de entrada e vice-versa).
 - Filtros via URL/search params (páginas server-rendered).
 - Exclusão sempre com `.eq("id", id).eq("user_id", user.id)` além da RLS.
@@ -137,6 +139,7 @@ Fluxo: **Upload → Detecção do banco → Parser → Normalização → Catego
 - **Normalização** (`normalize.ts`): datas BR/ISO/OFX, valores BR (`parseBrazilianAmount`), moeda com `R$` e sinal Unicode (`parseBrazilianCurrency`).
 - **Categorização automática** (`categorize.ts`): aprende do histórico já categorizado do usuário e cai para regras estáticas; limpa ruído bancário antes de casar; só sugere categorias do mesmo tipo.
 - **Tela de revisão**: lista editável com categoria por linha, remoção, contagem de categorizadas e escolha obrigatória de **conta/cartão de destino**.
+- **Conflitos** por conteúdo para CSV e índice único parcial por usuário e external_id para OFX/PDF.
 - **Inserção em lote** (`createImportedTransactions`) revalida cada linha e valida posse de categorias/destino (limite de 5000 linhas).
 
 Detalhes técnicos do PDF (Mercado Pago):
@@ -154,7 +157,7 @@ Projeta os próximos **12 meses** combinando transações reais + receitas/despe
   - Saldo inicial = soma dos `initial_balance` das contas.
   - **Saldo acumulado** mês a mês (`cumulativeBalance`).
   - **Comprometimento da renda** = despesas / receita por mês.
-  - **Faixas de risco**: `healthy` (< 50%), `attention` (50–75%), `risk` (75–90%), `critical` (≥ 90% ou saldo acumulado negativo).
+  - **Faixas de risco** no [glossário de contratos](docs/agentes/produto.md), cobertas por tests/previsao.test.mjs.
 - **Telas/Componentes** (`src/components/forecast/`):
   - `forecast-insights` — destaques/alertas.
   - `forecast-timeline` — barras por mês (verde/amarelo/vermelho).
@@ -167,7 +170,7 @@ Projeta os próximos **12 meses** combinando transações reais + receitas/despe
 - **Catálogo global de ativos** (`assets`): símbolo, nome, tipo (`stock`/`etf`/`fii`/`crypto`/`fixed_income`/`other`), mercado, moeda.
 - **Cache de cotação** (`asset_prices`).
 - **Carteiras** (`portfolios`): com carteira padrão única por usuário.
-- **Operações** (`investment_transactions`): `buy`, `sell`, `dividend`, `interest`, `split`, `transfer_in`, `transfer_out`, `fee`, com quantidade, preço e taxas.
+- **Operações no schema** (`investment_transactions`): `buy`, `sell`, `dividend`, `interest`, `split`, `transfer_in`, `transfer_out`, `fee`, com quantidade, preço e taxas.
 - Métricas em `src/lib/investment-metrics.ts`; componentes `investment-overview`, `portfolio-form`, `operation-form`.
 
 ### 5.8 Perfil, Tema e Ajuda (menu do usuário)
@@ -221,7 +224,7 @@ Convenções:
 
 ## 8. Migrações
 
-`database/schema.sql` é a verdade cumulativa; mudanças incrementais em `database/migrations/` (idempotentes — `create ... if not exists`, `drop policy if exists`, etc.):
+`database/schema.sql` é a verdade cumulativa; mudanças incrementais em `database/migrations/` (validar a base de cada arquivo antes de aplicar):
 
 | Migração | Conteúdo |
 | --- | --- |
@@ -235,6 +238,9 @@ Convenções:
 | `20260620_planned_expense_interval.sql` | Intervalo de recorrência (a cada N meses) |
 
 ---
+
+| `20260620_transactions_external_id.sql` | Deduplicação por identificador |
+| `20260621_full_schema_reconcile.sql` | Reconciliação consolidada |
 
 ## 9. Estrutura de pastas
 
@@ -271,13 +277,4 @@ scripts/copy-pdf-worker.mjs   # postinstall do worker pdfjs
 
 **Concluído:** autenticação, dashboard, transações, categorias tipadas, contas/cartões, importação (OFX/CSV/PDF) com categorização automática, previsão financeira (saldo acumulado + comprometimento + timeline + insights), investimentos, menu do usuário (perfil/tema/ajuda).
 
-**Próximas etapas (roadmap):**
-
-1. Forecast — Fase 5: simulador de parcelamento inteligente (3x/6x/12x).
-2. Forecast — Fase 6: melhor mês para comprar (análise temporal de comprometimento).
-3. Forecast — Fase 8: memória financeira (detectar gastos anuais recorrentes no histórico e sugerir planejamentos).
-4. Importação — detecção de recorrências (Fase 6) e insights pós-importação (Fase 9).
-5. Integrar fonte de cotações para popular `asset_prices` (crypto + bolsa).
-6. Edição/exclusão de carteiras e operações conforme uso.
-
-> Documentos relacionados: `AGENTS.md` (guia de convenções para contribuição), `Importacoes-de-extratos.md` e `previsoes.md` (visões de produto por feature).
+O simulador e a sugestão do melhor mês já existem. Configurações continua parcial. Consulte o [backlog](docs/backlog.md) para prioridades e [engenharia](docs/agentes/engenharia.md) para dependências. Os documentos de visão são propostas históricas.

@@ -12,3 +12,11 @@
 | Investimentos | Separar ativo global, carteira e posição do usuário. Conferir custo médio, taxas, venda parcial e proventos em ordem cronológica. Preservar precisão de preço e quantidade. |
 
 Antes de alterar uma regra, escreva um exemplo numérico com o resultado esperado calculado separadamente. Descreva origem, unidade, arredondamento, fuso e comportamento sem dados. Identifique propostas e decisões aprovadas separadamente.
+
+## Glossário do comportamento atual
+
+- Saldo mensal é receita realizada menos despesa do intervalo. Saldo inicial é o valor cadastrado na conta. Saldo acumulado projetado incorpora a sequência de saldos projetados a partir da base fornecida ao motor.
+- Comprometimento é a razão despesa/receita. Em riskFor, saldo acumulado negativo sempre é crítico. Para razão informada, abaixo de 80% é saudável, de 80% até antes de 95% é atenção, de 95% até 110% inclusive é risco e acima de 110% é crítico. Com razão nula e saldo não negativo, o retorno é saudável. Esses limites descrevem o código vigente.
+- Ocorrência é uma instância de planejamento. Um override ajusta ou pula uma ocorrência. Simulação não grava dados. Viabilidade requer saldo mínimo não negativo. Segurança compara o pior risco ao da base.
+- FITID é o identificador externo do OFX. O índice atual separa por titular e identificador, sem incluir a conta. Conflito por semelhança de conteúdo no CSV depende de revisão. Não trate dois pagamentos iguais como prova de duplicidade.
+- Ativo é global. Posição é derivada por carteira e ativo. Valores em reais têm escala 2 no banco, preço e quantidade de investimento têm escala 8. Number no cliente não garante aritmética decimal exata.
