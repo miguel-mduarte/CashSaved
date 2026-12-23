@@ -212,3 +212,43 @@ test("D3 • centavos exatos e parcelas positivas em todos os prazos", () => {
       );
     }
 });
+
+import { isCivilDate } from "@/lib/civil-date";
+test("D4 • calendário gregoriano sem normalizar dias excedentes", () => {
+  for (const d of [
+    "2027-02-29",
+    "1900-02-29",
+    "2028-04-31",
+    "2027-13-01",
+    "0000-01-01",
+    "2027-00-10",
+    "2027-01-00",
+    null,
+    "2027-1-1",
+    "2027-02-28T00:00:00Z",
+  ])
+    assert.equal(isCivilDate(d), false);
+  for (const d of [
+    "2000-02-29",
+    "2028-02-29",
+    "2027-12-31",
+    "2028-01-01",
+    "2027-02-28",
+  ])
+    assert.equal(isCivilDate(d), true);
+});
+
+test("D4 • simulador rejeita data impossível antes de calcular", (t) => {
+  const baseMonths = base(t);
+  assert.throws(
+    () =>
+      simulateInstallment({
+        baseMonths,
+        startingBalance: 100,
+        totalAmount: 10,
+        installments: 2,
+        purchaseDate: "2027-02-29",
+      }),
+    RangeError,
+  );
+});

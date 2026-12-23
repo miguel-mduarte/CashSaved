@@ -91,3 +91,43 @@ test("D3 • OFX misto bloqueia confirmação parcial", () => {
     .join("");
   assert.equal(parseStatement("teste.ofx", content).ok, false);
 });
+
+test("D4 • bloqueia datas inexistentes e movimentos truncados com posição", () => {
+  for (const [name, lines, position] of [
+    ["a.csv", header + "\n28/02/2027,10,1,A\n29/02/2027,-20,2,B", "linha 3"],
+    ["a.csv", header + "\n28/02/2027,10,1,A\n2027-02-28,-20,2,B", "linha 3"],
+    ["a.csv", header + "\n28/02/2027,10,1,A\n28/02/2027,-20", "linha 3"],
+    [
+      "inter.csv",
+      "Data Lançamento;Histórico;Descrição;Valor;Saldo\n31/04/2027;A;B;-5,00;0,00",
+      "linha 2",
+    ],
+    [
+      "picpay.csv",
+      "Data;Hora;Tipo;Origem;Valor\n2027-13-01;01:00;A;B;R$ 1,00",
+      "linha 2",
+    ],
+    ["a.ofx", "<STMTTRN><DTPOSTED>19000229<TRNAMT>5</STMTTRN>", "movimento 1"],
+    [
+      "a.pdf",
+      "Detalhe dos movimentos\n29-02-2027 Teste\n12345678 R$ 10,00 R$ 20,00",
+      "linha 2",
+    ],
+    [
+      "a.pdf",
+      "Detalhe dos movimentos\n01-01-2027 Incompleto\n02-01-2027 Teste 12345678 R$ 10,00 R$ 20,00",
+      "linha 2",
+    ],
+  ]) {
+    const result = parseStatement(name, lines);
+    assert.equal(result.ok, false, name);
+    assert.ok(result.error.includes(position), result.error);
+  }
+});
+test("D4 • OFX preserva a data civil bancária", () => {
+  const r = parseStatement(
+    "a.ofx",
+    "<STMTTRN><DTPOSTED>20000229235500[-3:BRT]<TRNAMT>5</STMTTRN>",
+  );
+  assert.equal(r.transactions[0].date, "2000-02-29");
+});

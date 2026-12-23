@@ -2,6 +2,7 @@ import { splitCsvLine, splitLines } from "@/lib/imports/parse-csv";
 import {
   parseBrazilianAmount,
   parseBrazilianDate,
+  StatementRowError,
   toImportedTransaction,
 } from "@/lib/imports/normalize";
 import type { ImportedTransaction } from "@/types/import";
@@ -34,13 +35,14 @@ export function parseInterCsv(content: string): ImportedTransaction[] {
     const columns = splitCsvLine(line, ";");
 
     if (columns.length < 4) {
-      continue;
+      throw new StatementRowError(index + 1);
     }
 
     const [data, historico, descricao, valor] = columns;
     const description = descricao.trim() || historico.trim();
 
     const transaction = toImportedTransaction({
+      position: index + 1,
       date: parseBrazilianDate(data),
       description,
       signedAmount: parseBrazilianAmount(valor, index + 1),

@@ -1,3 +1,4 @@
+import { isCivilDate } from "@/lib/civil-date";
 import { cents, positiveMoney, reais, sumMoney } from "@/lib/money";
 import { moneyRisk } from "@/lib/forecast-engine";
 import type { ForecastMonth, ForecastRisk } from "@/types/forecast";
@@ -66,6 +67,7 @@ export function simulateInstallment({
   installments,
   purchaseDate,
 }: SimulateInput): InstallmentScenario {
+  if (!isCivilDate(purchaseDate)) throw new RangeError("Data de compra inválida.");
   const purchaseKey = purchaseDate.slice(0, 7);
   const amounts = distributeInstallments(totalAmount, installments);
   const byMonth = new Map(

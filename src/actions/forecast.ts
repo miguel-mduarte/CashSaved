@@ -1,4 +1,5 @@
 "use server";
+import { isCivilDate } from "@/lib/civil-date";
 import { positiveMoney as normalizeAmount } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
@@ -21,10 +22,6 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value
   );
-}
-
-function isValidDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 function normalizeType(value: FormDataEntryValue | null) {
@@ -52,7 +49,7 @@ function normalizeOptionalDate(value: FormDataEntryValue | null) {
     return null;
   }
 
-  return isValidDate(date) ? date : undefined;
+  return isCivilDate(date) ? date : undefined;
 }
 
 function monthStart(value: string) {
@@ -94,7 +91,7 @@ export async function createPlannedExpense(formData: FormData) {
     amount === null ||
     !type ||
     !recurrence ||
-    !isValidDate(expectedDate) ||
+    !isCivilDate(expectedDate) ||
     recurrenceEndDate === undefined ||
     Boolean(recurrenceEndDate && recurrenceEndDate < expectedDate)
   ) {
@@ -143,7 +140,7 @@ export async function updatePlannedExpense(formData: FormData) {
     amount === null ||
     !type ||
     !recurrence ||
-    !isValidDate(expectedDate) ||
+    !isCivilDate(expectedDate) ||
     recurrenceEndDate === undefined ||
     Boolean(recurrenceEndDate && recurrenceEndDate < expectedDate)
   ) {
@@ -193,10 +190,10 @@ export async function upsertPlannedExpenseOverride(formData: FormData) {
 
   if (
     !isUuid(plannedExpenseId) ||
-    !isValidDate(month) ||
+    !isCivilDate(month) ||
     month !== monthStart(month) ||
     amount === null ||
-    !isValidDate(expectedDate) ||
+    !isCivilDate(expectedDate) ||
     monthStart(expectedDate) !== month
   ) {
     redirect("/dashboard/forecast?status=invalid");
@@ -249,7 +246,7 @@ export async function deletePlannedExpenseOverride(formData: FormData) {
 
   if (
     !isUuid(plannedExpenseId) ||
-    !isValidDate(month) ||
+    !isCivilDate(month) ||
     month !== monthStart(month)
   ) {
     redirect("/dashboard/forecast?status=invalid");

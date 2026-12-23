@@ -140,7 +140,7 @@ Fluxo: **Upload → Detecção do banco → Parser → Normalização → Catego
 - **Categorização automática** (`categorize.ts`): aprende do histórico já categorizado do usuário e cai para regras estáticas; limpa ruído bancário antes de casar; só sugere categorias do mesmo tipo.
 - **Tela de revisão**: lista editável com categoria por linha, remoção, contagem de categorizadas e escolha obrigatória de **conta/cartão de destino**.
 - **Conflitos** por conteúdo para linhas sem identificador. Quando presente, o identificador externo tem precedência, inclusive no CSV Nubank. O índice único parcial combina usuário e external_id, sem separar contas.
-- **Inserção em lote** (`createImportedTransactions`, até 5000 linhas). O servidor rejeita o lote se parseRows descartar alguma linha. Categorias não reconhecidas podem ser removidas. A confirmação envia o ID e a versão do candidato. A função import_transactions valida o vínculo e substitui na mesma transação. [Decisão, implantação e limites](docs/adr/002-integridade-e-importacao.md).
+- **Inserção em lote** (`createImportedTransactions`, até 5000 linhas). O servidor rejeita o lote se parseRows descartar alguma linha. Categorias incompatíveis ou indisponíveis bloqueiam a confirmação. A origem é única por lote e a conta sugerida requer confirmação. A confirmação envia o ID e a versão do candidato. A função import_transactions valida o vínculo e substitui na mesma transação. [Decisão, implantação e limites](docs/adr/002-integridade-e-importacao.md).
 
 Detalhes técnicos do PDF (Mercado Pago):
 - Texto extraído no navegador via `pdfjs-dist`, preservando a **ordem do content-stream** (reconstruir por geometria embaralharia as colunas Valor/Saldo).
@@ -209,7 +209,7 @@ Convenções:
 
 - Toda tabela de usuário referencia `profiles(id)` com `on delete cascade`.
 - `updated_at` mantido por trigger `update_updated_at_column()`.
-- Transação admite nenhuma origem ou apenas uma entre `account_id` e `credit_card_id` (constraint `transactions_single_source_check`).
+- Transação manual admite nenhuma origem ou apenas uma entre `account_id` e `credit_card_id` (constraint `transactions_single_source_check`).
 
 ---
 
@@ -241,6 +241,8 @@ Convenções:
 | `20260621_full_schema_reconcile.sql` | Reconciliação consolidada |
 | `20261223_01_ownership.sql` | Integridade entre titulares, PostgreSQL 15+ |
 | `20261223_02_atomic_import.sql` | Substituição transacional e controle de versão |
+| `20261223_03_money.sql` | Precisão monetária e limites de valores |
+| [20261223_04_civil_dates_and_links.sql](database/migrations/20261223_04_civil_dates_and_links.sql) | [Datas, origem e categorias](docs/adr/004-datas-e-vinculos.md), PostgreSQL 16+ |
 
 ## 9. Estrutura de pastas
 

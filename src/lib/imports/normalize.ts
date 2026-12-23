@@ -1,5 +1,12 @@
+import { isCivilDate } from "@/lib/civil-date";
 import { parseMoney } from "@/lib/money";
 import type { ImportedTransaction } from "@/types/import";
+
+export class StatementRowError extends Error {
+  constructor(readonly position: number, reason = "Movimento incompleto") {
+    super(reason);
+  }
+}
 
 export class StatementAmountError extends Error {
   constructor(readonly position?: number) {
@@ -41,7 +48,8 @@ export function parseBrazilianDate(raw: string): string | null {
 
   const [, day, month, year] = match;
 
-  return `${year}-${month}-${day}`;
+  const date = `${year}-${month}-${day}`;
+  return isCivilDate(date) ? date : null;
 }
 
 // "yyyy-mm-dd" -> "yyyy-mm-dd" (valida e normaliza)
@@ -54,7 +62,8 @@ export function parseIsoDate(raw: string): string | null {
 
   const [, year, month, day] = match;
 
-  return `${year}-${month}-${day}`;
+  const date = `${year}-${month}-${day}`;
+  return isCivilDate(date) ? date : null;
 }
 
 // "YYYYMMDD" (com hora opcional) -> "yyyy-mm-dd"
@@ -67,22 +76,29 @@ export function parseOfxDate(raw: string): string | null {
 
   const [, year, month, day] = match;
 
-  return `${year}-${month}-${day}`;
+  const date = `${year}-${month}-${day}`;
+  return isCivilDate(date) ? date : null;
 }
 
 // Converte um lançamento bruto (data + descrição + valor assinado) no formato interno.
 export function toImportedTransaction({
   date,
+  position,
   description,
   signedAmount,
   externalId,
 }: {
   date: string | null;
+  position?: number;
   description: string;
   signedAmount: number | null;
   externalId?: string | null;
 }): ImportedTransaction | null {
-  if (!date || signedAmount === null || !Number.isFinite(signedAmount)) {
+  if (!isCivilDate(date)) {
+    if (position !== undefined) throw new StatementRowError(position, "Data inválida");
+    return null;
+  }
+  if (signedAmount === null || !Number.isFinite(signedAmount)) {
     return null;
   }
 

@@ -1,4 +1,4 @@
-import { StatementAmountError } from "@/lib/imports/normalize";
+import { StatementAmountError, StatementRowError } from "@/lib/imports/normalize";
 import { parseInterCsv } from "@/lib/imports/parsers/inter";
 import { parseMercadoPagoPdf } from "@/lib/imports/parsers/mercado-pago";
 import { parseNubankCsv } from "@/lib/imports/parsers/nubank";
@@ -73,6 +73,10 @@ export function parseStatement(
   try {
     return parseDetected(detection, content);
   } catch (error) {
+    if (error instanceof StatementRowError) {
+      const unit = detection.format === "ofx" ? "movimento" : "linha";
+      return { ok: false, error: `${error.message} no extrato (${unit} ${error.position}). Corrija o arquivo e tente novamente. Nenhuma linha foi importada.` };
+    }
     if (!(error instanceof StatementAmountError)) throw error;
     return {
       ok: false,

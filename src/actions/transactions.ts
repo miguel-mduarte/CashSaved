@@ -1,4 +1,5 @@
 "use server";
+import { isCivilDate } from "@/lib/civil-date";
 import { positiveMoney as normalizeAmount } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
@@ -24,16 +25,6 @@ function normalizeText(value: FormDataEntryValue | null) {
   return value.trim();
 }
 
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const date = new Date(`${value}T00:00:00.000Z`);
-
-  return !Number.isNaN(date.getTime());
-}
-
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value
@@ -55,9 +46,11 @@ async function getAuthenticatedContext() {
 
 async function resolveCategoryId({
   categoryValue,
+  type,
   userId,
   supabase,
 }: {
+  type: TransactionType;
   categoryValue: FormDataEntryValue | null;
   userId: string;
   supabase: Awaited<ReturnType<typeof createClient>>;
@@ -76,6 +69,7 @@ async function resolveCategoryId({
     .from("categories")
     .select("id")
     .eq("id", categoryId)
+    .eq("type", type)
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -144,13 +138,14 @@ export async function createTransaction(formData: FormData) {
     !isTransactionType(type) ||
     !title ||
     amount === null ||
-    !isValidDate(transactionDate)
+    !isCivilDate(transactionDate)
   ) {
     redirect("/dashboard/transactions?status=invalid");
   }
 
   const { supabase, user } = await getAuthenticatedContext();
   const categoryId = await resolveCategoryId({
+    type,
     categoryValue: formData.get("category_id"),
     userId: user.id,
     supabase,
@@ -204,13 +199,14 @@ export async function updateTransaction(formData: FormData) {
     !isTransactionType(type) ||
     !title ||
     amount === null ||
-    !isValidDate(transactionDate)
+    !isCivilDate(transactionDate)
   ) {
     redirect("/dashboard/transactions?status=invalid");
   }
 
   const { supabase, user } = await getAuthenticatedContext();
   const categoryId = await resolveCategoryId({
+    type,
     categoryValue: formData.get("category_id"),
     userId: user.id,
     supabase,
@@ -371,13 +367,14 @@ export async function createTransactionAction(
     !isTransactionType(type) ||
     !title ||
     amount === null ||
-    !isValidDate(transactionDate)
+    !isCivilDate(transactionDate)
   ) {
     return { ok: false };
   }
 
   const { supabase, user } = await getAuthenticatedContext();
   const categoryId = await resolveCategoryId({
+    type,
     categoryValue: formData.get("category_id"),
     userId: user.id,
     supabase,
@@ -429,13 +426,14 @@ export async function updateTransactionAction(
     !isTransactionType(type) ||
     !title ||
     amount === null ||
-    !isValidDate(transactionDate)
+    !isCivilDate(transactionDate)
   ) {
     return { ok: false };
   }
 
   const { supabase, user } = await getAuthenticatedContext();
   const categoryId = await resolveCategoryId({
+    type,
     categoryValue: formData.get("category_id"),
     userId: user.id,
     supabase,

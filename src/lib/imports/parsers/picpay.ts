@@ -3,6 +3,7 @@ import {
   parseBrazilianCurrency,
   parseBrazilianDate,
   parseIsoDate,
+  StatementRowError,
   toImportedTransaction,
 } from "@/lib/imports/normalize";
 import type { ImportedTransaction } from "@/types/import";
@@ -34,7 +35,7 @@ export function parsePicpayCsv(content: string): ImportedTransaction[] {
     const columns = splitCsvLine(line, delimiter);
 
     if (columns.length < 5) {
-      continue;
+      throw new StatementRowError(index + 1);
     }
 
     const [data, , tipo, origemDestino, valor] = columns;
@@ -48,6 +49,7 @@ export function parsePicpayCsv(content: string): ImportedTransaction[] {
 
     const transaction = toImportedTransaction({
       // Aceita data ISO (yyyy-mm-dd) ou brasileira (dd/mm/yyyy).
+      position: index + 1,
       date: parseIsoDate(data) ?? parseBrazilianDate(data),
       description,
       signedAmount: parseBrazilianCurrency(valor, index + 1),

@@ -1,4 +1,5 @@
 "use server";
+import { isCivilDate } from "@/lib/civil-date";
 import { positiveMoney } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
@@ -15,14 +16,6 @@ function isUuid(value: unknown): value is string {
       value
     )
   );
-}
-
-function isValidDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  return !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime());
 }
 
 function isTransactionType(value: unknown): value is TransactionType {
@@ -77,7 +70,7 @@ function parseRows(payload: unknown): ParsedRow[] | null {
     const amount = positiveMoney(record.amount);
 
     if (
-      !isValidDate(record.date) ||
+      !isCivilDate(record.date) ||
       !isTransactionType(record.type) ||
       amount === null
     ) {
@@ -107,7 +100,7 @@ function parseRows(payload: unknown): ParsedRow[] | null {
 
     rows.push({
       key,
-      date: record.date as string,
+      date: record.date,
       title,
       amount,
       type: record.type as TransactionType,
@@ -127,7 +120,7 @@ async function resolveSource(
   const value = typeof raw === "string" ? raw.trim() : "";
 
   if (!value || value === "none") {
-    return { account_id: null, credit_card_id: null };
+    return undefined;
   }
 
   const separator = value.indexOf(":");
@@ -239,12 +232,30 @@ export type ImportConflict = {
   existing: ExistingMatch;
 };
 
+async function categoryError(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: ParsedRow[]
+) {
+  const ids = [...new Set(rows.flatMap(row => row.category_id ? [row.category_id] : []))];
+  const types = new Map<string, string>();
+  // Limitar o tamanho da URL do PostgREST.
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.from("categories")
+      .select("id,type").eq("user_id", userId).in("id", ids.slice(i, i + 100));
+    if (error || !data) return "Falha ao conferir as categorias. Tente novamente.";
+    for (const category of data) types.set(category.id, category.type);
+  }
+  const index = rows.findIndex(row => row.category_id !== null && types.get(row.category_id) !== row.type);
+  return index < 0 ? null : `Movimento ${index + 1} da revisão com categoria indisponível ou incompatível. Escolha outra categoria ou remova o vínculo.`;
+}
+
 // Read-only: detecta transações importadas que batem (data + valor) com um
 // lançamento já existente de título diferente — provável duplicata de algo
 // criado manualmente. Re-imports exatos NÃO entram aqui (são auto-pulados).
 export async function analyzeImportConflicts(
   formData: FormData
-): Promise<{ ok: boolean; conflicts: ImportConflict[] }> {
+): Promise<{ ok: boolean; conflicts: ImportConflict[]; message?: string }> {
   const payloadRaw = formData.get("transactions");
 
   let payload: unknown;
@@ -270,8 +281,11 @@ export async function analyzeImportConflicts(
 
   const source = await resolveSource(formData.get("source"), user.id, supabase);
   if (source === undefined) {
-    return { ok: false, conflicts: [] };
+    return { ok: false, conflicts: [], message: "Selecione uma conta ou cartão disponível." };
   }
+
+  const message = await categoryError(supabase, user.id, rows);
+  if (message) return { ok: false, conflicts: [], message };
 
   const contentRows = rows.filter((row) => !row.external_id);
   const existing = await loadExistingForImport(
@@ -357,32 +371,11 @@ export async function createImportedTransactions(formData: FormData) {
   const source = await resolveSource(formData.get("source"), user.id, supabase);
 
   if (source === undefined) {
-    redirect("/dashboard/import?status=invalid");
+    return { message: "Selecione uma conta ou cartão disponível." };
   }
 
-  // Valida que todas as categorias referenciadas pertencem ao usuário.
-  const categoryIds = [
-    ...new Set(
-      rows
-        .map((row) => row.category_id)
-        .filter((id): id is string => id !== null)
-    ),
-  ];
-
-  const ownedCategoryIds = new Set<string>();
-
-  if (categoryIds.length > 0) {
-    const { data: ownedCategories, error } = await supabase
-      .from("categories")
-      .select("id")
-      .eq("user_id", user.id)
-      .in("id", categoryIds);
-
-    if (error || !ownedCategories) redirect("/dashboard/import?status=error");
-    for (const category of ownedCategories) {
-      ownedCategoryIds.add(category.id as string);
-    }
-  }
+  const message = await categoryError(supabase, user.id, rows);
+  if (message) return { message };
 
   const approved = parseReplacements(formData.get("replacements"));
   if (!approved || formData.has("resolutions") || new Set(rows.map(r => r.key)).size !== rows.length) {
@@ -413,7 +406,7 @@ export async function createImportedTransactions(formData: FormData) {
       replace_id: decision?.id ?? null,
       replace_version: decision?.version ?? null,
       ...source,
-      category_id: row.category_id && ownedCategoryIds.has(row.category_id) ? row.category_id : null,
+      category_id: row.category_id,
       title: row.title,
       amount: row.amount,
       type: row.type,
@@ -425,6 +418,9 @@ export async function createImportedTransactions(formData: FormData) {
   if (!records.length) redirect(`/dashboard/import?status=duplicates&skipped=${rows.length}`);
 
   const { data: saved, error } = await supabase.rpc("import_transactions", { p_rows: records });
+  if (error?.code === "23503" || error?.code === "22023") {
+    return { message: "Confira o destino, as categorias e as datas antes de tentar novamente." };
+  }
   if (error?.code === "P0001") redirect("/dashboard/import?status=stale");
   if (error || typeof saved !== "number") redirect("/dashboard/import?status=error");
   const skipped = rows.length - saved;
