@@ -51,3 +51,33 @@ Propor operação transacional no banco sob o papel do usuário, com verificaç�
 ## Integração proposta
 
 Revisar chore/ponk-revisao como continuação de chore/ponk-qualidade contra develop. Evitar dois PRs concorrentes com os mesmos commits. Atualizar referências, verificar ancestralidade, revisar lockfile e executar npm ci, npm run check, npm run audit:deps e ensaio de navegador no mesmo SHA. Confirmar CI hospedado e revisão humana antes de integrar. Para reverter, desfazer a revisão em ordem inversa e reinstalar o lockfile correspondente, reavaliando vulnerabilidades das versões antigas. Nenhuma migração integra esta entrega.
+
+## Continuação da revisão em cbd4621
+
+A revisão partiu do checkout limpo 634cc1f. Em uma cópia separada de 802e343, o check passou com 15 testes e os três avisos de ESLint descritos acima. No checkout revisado, o controle de migrações aceitava 20270229_data.sql. O novo teste falhou antes da correção e passou com validação da data civil. A comparação de catálogos acusou diferenças em accounts e credit_cards até considerar a regra do PostgreSQL para WITH CHECK implícito. A retirada experimental de UPDATE em accounts somente na instalação nova reprovou a comparação de privilégios em cópia descartável.
+
+### D1 · Alcance confirmado em dados sintéticos
+
+Com schema.sql em memória e o papel authenticated, cada perfil criou conta, cartão, categoria e carteira próprios. A segunda sessão viu só os próprios registros. Em transações independentes desfeitas após a medição, cada edição de registro próprio para apontar ao primeiro titular afetou uma linha nas cinco relações abaixo.
+
+| Filho e campo | Pai | Efeito previsto na exclusão do pai |
+| --- | --- | --- |
+| credit_cards.account_id | accounts | Exclui o cartão |
+| transactions.account_id | accounts | Anula a origem |
+| transactions.credit_card_id | credit_cards | Anula a origem |
+| transactions.category_id | categories | Anula a categoria |
+| investment_transactions.portfolio_id | portfolios | Exclui a operação |
+
+Um cartão adicional do segundo titular vinculado à primeira conta desapareceu quando o primeiro titular excluiu a conta. O cartão próprio permaneceu. O ensaio confirma a cascata nesse par. Não se testaram cascatas dos demais pares nem o estado do serviço remoto. Os testes contínuos validam a proteção das linhas e a equivalência entre instalações. Ambas podem compartilhar a mesma falha de vínculo. A mudança de D1 deve incluir testes negativos dos cinco pares com verificação de que o estado anterior permaneceu intacto.
+
+### D2 e D9 · Falha parcial e capacidade
+
+Em src/actions/imports.ts, a exclusão na linha 459 antecede a inserção na linha 485. Reproduzindo as duas operações SQL separadas com um lançamento sintético de R$ 10,25, a inserção de 29/02/2027 falhou com 22008 e sobraram zero linhas. Em uma única transação, a mesma falha preservou o valor original no ensaio de tests/banco.test.mjs. Esse controle demonstra a estratégia proposta. Ainda falta exercitar a ação real em ambiente isolado.
+
+O limite de 5.000 linhas vale após parseRows. O cliente lê o arquivo antes desse limite. Em import-review.tsx, o JSON enviado em transactions com 5.000 despesas de 1,25, data 2028-01-01, identificador decimal de cinco posições de 00000 a 04999, categoria UUID e título ASCII de 80 caracteres ocupou 1.243.891 bytes antes do envelope. Com quatro caracteres ocupou 863.891. Next 16.5.3 aplica por padrão 1.048.576 bytes por Server Action e next.config.ts não altera o limite. O excesso está demonstrado por medição. A resposta HTTP em sessão autenticada ainda precisa de ensaio. Limitar bytes antes da leitura, medir o envio completo e preservar a revisão após recusa. Evitar aumentar o teto global ou confirmar lotes parciais sem resolver D2.
+
+### D7, E5 e F5 · Divergências entre consumidores
+
+- getForecastRange(12, instante) em 2028-03-01T01:00:00Z iniciou em março com TZ=UTC e fevereiro com TZ=America/Sao_Paulo. A página calcula a janela da consulta e buildForecast lê o relógio novamente. Definir fuso de negócio e compartilhar um instante por operação antes de mudar datas históricas.
+- middleware.ts retorna a mesma resposta em ambos os ramos. src/routes.ts e src/lib/supabase/middleware.ts declaram a proteção separadamente. As rotas atuais redirecionam sem sessão. Uma inclusão futura em apenas uma lista pode divergir do matcher.
+- O layout do dashboard usa profiles e a saudação em src/app/dashboard/page.tsx usa o nome do OAuth ou e-mail. Um nome editado pode divergir no mesmo carregamento. Verificar também o fallback quando a leitura do perfil falha.
