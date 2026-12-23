@@ -171,6 +171,7 @@ test("schema novo isola dois titulares, avatares e identificadores de extrato", 
   const db = await database(t);
   await db.exec(read("schema.sql"));
   await contracts(db);
+  await ownership(db);
 });
 
 async function upgrade(db) {
@@ -193,6 +194,7 @@ test("reconciliação repetida preserva registros e políticas após os incremen
     "legado",
   );
   await contracts(db);
+  await ownership(db);
 });
 
 async function catalog(db) {
@@ -224,4 +226,116 @@ test("instalação e atualização têm colunas, referências e autorização eq
   const actual = await catalog(upgraded);
   for (const key of Object.keys(expected))
     assert.deepEqual(actual[key], expected[key]);
+});
+async function ownership(db) {
+  const idOf = async (sql, args = []) =>
+    (await db.query(sql + " returning id", args)).rows[0].id;
+  const foreign = {};
+  for (const table of ["accounts", "categories", "credit_cards", "portfolios"])
+    foreign[table] = (await db.query(`select id from ${table}`)).rows[0].id;
+  await login(db, bia);
+  const account = await idOf(
+    "insert into accounts(user_id,name,type) values($1,'Teste','cash')",
+    [bia],
+  );
+  const portfolio = await idOf(
+    "insert into portfolios(user_id,name) values($1,'Teste')",
+    [bia],
+  );
+  const asset = await idOf(
+    "insert into assets(symbol,name,type) values('TEST','Teste','stock')",
+  );
+  const card = await idOf(
+    "insert into credit_cards(user_id,name,account_id) values($1,'Teste',$2)",
+    [bia, account],
+  );
+  const transaction = await idOf(insert, [bia]);
+  const operation = await idOf(
+    "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date) values($1,$2,$3,'buy',1,1,current_date)",
+    [bia, portfolio, asset],
+  );
+  const pairs = [
+    [
+      "credit_cards",
+      card,
+      "account_id",
+      foreign.accounts,
+      "user_id,name",
+      "$1,'Teste'",
+    ],
+    [
+      "investment_transactions",
+      operation,
+      "portfolio_id",
+      foreign.portfolios,
+      "user_id,asset_id,type,quantity,price,transaction_date",
+      `$1,'${asset}','buy',1,1,current_date`,
+    ],
+    ...[
+      ["account_id", "accounts"],
+      ["credit_card_id", "credit_cards"],
+      ["category_id", "categories"],
+    ].map(([field, parent]) => [
+      "transactions",
+      transaction,
+      field,
+      foreign[parent],
+      "user_id,title,amount,type,transaction_date",
+      "$1,'Teste',1,'expense',current_date",
+    ]),
+  ];
+  for (const [table, id, column, other, fields, values] of pairs) {
+    const fk = { code: "23503" };
+    await assert.rejects(
+      db.query(
+        `insert into ${table}(${fields},${column}) values(${values},$2)`,
+        [bia, other],
+      ),
+      fk,
+      column,
+    );
+    await assert.rejects(
+      db.query(`update ${table} set ${column}=$1 where id=$2`, [other, id]),
+      fk,
+      column,
+    );
+  }
+  await db.query("update transactions set credit_card_id=$1 where id=$2", [
+    card,
+    transaction,
+  ]);
+  await db.query("delete from accounts where id=$1", [account]);
+  assert.deepEqual(
+    (await db.query("select id,user_id,credit_card_id from transactions")).rows,
+    [{ id: transaction, user_id: bia, credit_card_id: null }],
+  );
+  assert.equal((await db.query("select id from credit_cards")).rows.length, 0);
+  await login(db, ana);
+  assert.equal(
+    (await db.query("select id from credit_cards")).rows[0].id,
+    foreign.credit_cards,
+  );
+}
+
+test("vínculo legado indevido bloqueia migração sem apagar registros", async (t) => {
+  const db = await database(t);
+  await db.exec(read("migrations/" + baseline));
+  await db.exec(`insert into profiles(id) select id from auth.users;
+insert into accounts(user_id,name,type) values('${ana}','Conta','cash');
+insert into credit_cards(user_id,name,account_id) select '${bia}','Cartão',id from accounts;`);
+  await assert.rejects(db.exec(read("migrations/20261223_01_ownership.sql")), {
+    code: "23503",
+  });
+  await db.exec("rollback");
+  assert.deepEqual((await db.query("select user_id from credit_cards")).rows, [
+    { user_id: bia },
+  ]);
+  assert.equal(
+    (
+      await db.query(
+        "select cardinality(conkey) as keys from pg_constraint where conname='credit_cards_account_id_fkey'",
+      )
+    ).rows[0].keys,
+    1,
+  );
 });

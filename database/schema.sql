@@ -47,7 +47,7 @@ create table transactions (
 
   user_id uuid not null references profiles(id) on delete cascade,
 
-  category_id uuid references categories(id) on delete set null,
+  category_id uuid,
 
   -- account_id / credit_card_id adicionados após a criação de accounts/credit_cards
   -- (ver seção "TRANSACTIONS LINKAGE" abaixo).
@@ -194,7 +194,7 @@ create table investment_transactions (
   id uuid primary key default gen_random_uuid(),
 
   user_id uuid not null references profiles(id) on delete cascade,
-  portfolio_id uuid not null references portfolios(id) on delete cascade,
+  portfolio_id uuid not null,
   asset_id uuid not null references assets(id) on delete restrict,
 
   type text not null check (
@@ -272,7 +272,7 @@ create table credit_cards (
   id uuid primary key default gen_random_uuid(),
 
   user_id uuid not null references profiles(id) on delete cascade,
-  account_id uuid not null references accounts(id) on delete cascade,
+  account_id uuid not null,
 
   name text not null,
   bank text,
@@ -308,10 +308,32 @@ create index credit_cards_account_idx
 
 -- Uma transação pode estar vinculada a uma conta OU a um cartão, nunca aos dois.
 alter table transactions
-  add column account_id uuid references accounts(id) on delete set null,
-  add column credit_card_id uuid references credit_cards(id) on delete set null,
+  add column account_id uuid,
+  add column credit_card_id uuid,
   add constraint transactions_single_source_check
     check (account_id is null or credit_card_id is null);
+
+-- A referência e o titular devem identificar a mesma linha. PostgreSQL 15+.
+alter table public.accounts add unique (user_id, id);
+alter table public.categories add unique (user_id, id);
+alter table public.credit_cards add unique (user_id, id);
+alter table public.portfolios add unique (user_id, id);
+
+alter table public.credit_cards add constraint credit_cards_account_id_fkey
+  foreign key (user_id, account_id) references public.accounts(user_id, id)
+  on delete cascade;
+alter table public.transactions add constraint transactions_account_id_fkey
+  foreign key (user_id, account_id) references public.accounts(user_id, id)
+  on delete set null (account_id);
+alter table public.transactions add constraint transactions_credit_card_id_fkey
+  foreign key (user_id, credit_card_id) references public.credit_cards(user_id, id)
+  on delete set null (credit_card_id);
+alter table public.transactions add constraint transactions_category_id_fkey
+  foreign key (user_id, category_id) references public.categories(user_id, id)
+  on delete set null (category_id);
+alter table public.investment_transactions add constraint investment_transactions_portfolio_id_fkey
+  foreign key (user_id, portfolio_id) references public.portfolios(user_id, id)
+  on delete cascade;
 
 create index transactions_account_idx
   on transactions(account_id);
