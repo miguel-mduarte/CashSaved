@@ -61,3 +61,7 @@ next-env.d.ts
 CLAUDE.local.md
 .claude/settings.local.json
 .codex/
+
+# Estado descartável do Supabase CLI
+/tests/local/supabase/.temp/
+/tests/local/supabase/.branches/

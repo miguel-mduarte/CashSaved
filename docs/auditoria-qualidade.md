@@ -2,6 +2,10 @@
 
 [Prioridades e dependências](backlog.md) · [Como repetir](agentes/qualidade.md)
 
+## Situação após a revisão
+
+O PR 32 foi integrado à develop em a490d94. Os achados abaixo são históricos. Em fix/integridade-importacao, D1 e D2 têm [correções locais](adr/002-integridade-e-importacao.md). O ensaio com Supabase 17.12 testou a atualização da base e a instalação pelo schema, com titulares fictícios, políticas, Storage e chamadas concorrentes. A revisão autenticada em Chromium confirmou que uma edição posterior impede a substituição e que uma nova revisão permite confirmar. Nenhuma migração foi aplicada ao serviço hospedado.
+
 ## Escopo e evidência
 
 A branch chore/ponk-qualidade trouxe o commit 802e343 sobre develop 3da8338. A branch feature/import-dedup-conflicts e main já eram ancestrais de develop. A revisão local preserva o commit original, sem reescrever branches. O escopo inclui fluxo, documentação, ferramentas, login, schema versionado e caminhos financeiros de maior risco. Nenhum ensaio de escrita foi feito no serviço remoto. Os achados locais não provam a versão instalada na produção.
