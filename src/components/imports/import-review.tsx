@@ -105,6 +105,7 @@ export function ImportReview({
   const [isCreatingNewCategory, startCreatingNewCategory] = useTransition();
 
   const formRef = useRef<HTMLFormElement>(null);
+  const [analysisFailed, setAnalysisFailed] = useState(false);
   const [isImporting, startImport] = useTransition();
   const [conflicts, setConflicts] = useState<ImportConflict[] | null>(null);
   const [reviewMode, setReviewMode] = useState(false);
@@ -117,9 +118,11 @@ export function ImportReview({
     if (!form) return;
 
     const data = new FormData(form);
-    if (resolutions) {
-      data.set("resolutions", JSON.stringify(resolutions));
-    }
+    if (!conflicts || !resolutions) return;
+    const replacements = conflicts
+      .filter(({ key }) => resolutions[key] === "replace")
+      .map(({ key, existing }) => ({ key, id: existing.id, version: existing.version }));
+    data.set("replacements", JSON.stringify(replacements));
 
     setConflicts(null);
     startImport(async () => {
@@ -132,11 +135,14 @@ export function ImportReview({
     const data = new FormData(event.currentTarget);
 
     startImport(async () => {
+      setAnalysisFailed(false);
       const result = await analyzeImportConflicts(data);
 
-      // Sem conflitos (ou análise falhou): segue direto — o servidor ainda
-      // aplica auto-skip de re-imports e a validação completa.
-      if (!result.ok || result.conflicts.length === 0) {
+      if (!result.ok) {
+        setAnalysisFailed(true);
+        return;
+      }
+      if (result.conflicts.length === 0) {
         await createImportedTransactions(data);
         return;
       }
@@ -278,6 +284,10 @@ export function ImportReview({
             className="flex min-h-0 flex-1 flex-col gap-5"
           >
             <input type="hidden" name="transactions" value={payload} />
+
+            {analysisFailed && (
+              <p role="alert">A análise falhou. Confira os dados e tente novamente. Nenhum lançamento foi alterado.</p>
+            )}
 
             {/* Banner banco detectado */}
             {bankAccountMatch === "found" ? (

@@ -61,7 +61,7 @@ type ParsedRow = {
 };
 
 function parseRows(payload: unknown): ParsedRow[] | null {
-  if (!Array.isArray(payload) || payload.length === 0) {
+  if (!Array.isArray(payload) || payload.length === 0 || payload.length > MAX_ROWS) {
     return null;
   }
 
@@ -116,7 +116,7 @@ function parseRows(payload: unknown): ParsedRow[] | null {
     });
   }
 
-  return rows.length > 0 ? rows : null;
+  return rows.length === payload.length ? rows : null;
 }
 
 async function resolveSource(
@@ -156,6 +156,7 @@ async function resolveSource(
 }
 
 type ExistingMatch = {
+  version: string;
   id: string;
   title: string;
   date: string;
@@ -182,7 +183,7 @@ async function loadExistingForImport(
 
   let query = supabase
     .from("transactions")
-    .select("id, transaction_date, amount, type, title")
+    .select("id, updated_at, transaction_date, amount, type, title")
     .eq("user_id", userId)
     .gte("transaction_date", dates[0])
     .lte("transaction_date", dates[dates.length - 1]);
@@ -194,26 +195,34 @@ async function loadExistingForImport(
     ? query.eq("credit_card_id", source.credit_card_id)
     : query.is("credit_card_id", null);
 
-  const { data } = await query;
+  // A API pode truncar a janela. Percorra as páginas antes de decidir substituições.
+  const pageSize = 500;
+  const ordered = query.order("id");
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await ordered.range(offset, offset + pageSize - 1);
+    if (error || !data) return null;
 
-  for (const row of data ?? []) {
-    const date = row.transaction_date as string;
-    const amount = row.amount as number | string;
-    const type = row.type as string;
-    const title = row.title as string;
+    for (const row of data) {
+      const date = row.transaction_date as string;
+      const amount = row.amount as number | string;
+      const type = row.type as string;
+      const title = row.title as string;
 
-    exactKeys.add(contentKey(date, amount, type, title));
+      exactKeys.add(contentKey(date, amount, type, title));
 
-    const lk = looseKey(date, amount, type);
-    if (!looseMatches.has(lk)) {
-      looseMatches.set(lk, {
-        id: row.id as string,
-        title,
-        date,
-        amount: Number(amount),
-        type,
-      });
+      const lk = looseKey(date, amount, type);
+      if (!looseMatches.has(lk)) {
+        looseMatches.set(lk, {
+          id: row.id as string,
+          version: row.updated_at as string,
+          title,
+          date,
+          amount: Number(amount),
+          type,
+        });
+      }
     }
+    if (data.length < pageSize) break;
   }
 
   return { exactKeys, looseMatches };
@@ -246,7 +255,7 @@ export async function analyzeImportConflicts(
   }
 
   const rows = parseRows(payload);
-  if (!rows || rows.length > MAX_ROWS) {
+  if (!rows) {
     return { ok: false, conflicts: [] };
   }
 
@@ -265,13 +274,15 @@ export async function analyzeImportConflicts(
   }
 
   const contentRows = rows.filter((row) => !row.external_id);
-  const { exactKeys, looseMatches } = await loadExistingForImport(
+  const existing = await loadExistingForImport(
     supabase,
     user.id,
     source,
     contentRows
   );
 
+  if (!existing) return { ok: false, conflicts: [] };
+  const { exactKeys, looseMatches } = existing;
   const conflicts: ImportConflict[] = [];
 
   for (const row of contentRows) {
@@ -298,30 +309,22 @@ export async function analyzeImportConflicts(
   return { ok: true, conflicts };
 }
 
-// Decisões do usuário por linha em conflito: "skip" mantém o existente,
-// "replace" apaga o existente e insere o importado.
-function parseResolutions(
-  raw: FormDataEntryValue | null
-): Record<string, "skip" | "replace"> {
-  if (typeof raw !== "string" || !raw) {
-    return {};
-  }
-
+// A confirmação identifica a versão vista na revisão. Clientes antigos devem revisar de novo.
+function parseReplacements(raw: FormDataEntryValue | null) {
+  const approved = new Map<string, { id: string; version: string }>();
+  if (raw === null) return approved;
+  if (typeof raw !== "string") return null;
   try {
-    const parsed = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) {
-      return {};
+    const items: unknown = JSON.parse(raw);
+    if (!Array.isArray(items) || items.length > MAX_ROWS) return null;
+    for (const item of items) {
+      if (typeof item?.key !== "string" || !isUuid(item.id) ||
+          typeof item.version !== "string" || approved.has(item.key)) return null;
+      approved.set(item.key, { id: item.id, version: item.version });
     }
-
-    const out: Record<string, "skip" | "replace"> = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (value === "skip" || value === "replace") {
-        out[key] = value;
-      }
-    }
-    return out;
+    return approved;
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -338,7 +341,7 @@ export async function createImportedTransactions(formData: FormData) {
 
   const rows = parseRows(payload);
 
-  if (!rows || rows.length > MAX_ROWS) {
+  if (!rows) {
     redirect("/dashboard/import?status=invalid");
   }
 
@@ -369,125 +372,63 @@ export async function createImportedTransactions(formData: FormData) {
   const ownedCategoryIds = new Set<string>();
 
   if (categoryIds.length > 0) {
-    const { data: ownedCategories } = await supabase
+    const { data: ownedCategories, error } = await supabase
       .from("categories")
       .select("id")
       .eq("user_id", user.id)
       .in("id", categoryIds);
 
-    for (const category of ownedCategories ?? []) {
+    if (error || !ownedCategories) redirect("/dashboard/import?status=error");
+    for (const category of ownedCategories) {
       ownedCategoryIds.add(category.id as string);
     }
   }
 
-  // --- Deduplicação ---
-  // 1) external_id (OFX/PDF): autoritativo. Pula se já existe no banco ou se
-  //    repete dentro do próprio lote (evita violar o índice único e quebrar).
-  // 2) Conteúdo exato (CSV): re-import idêntico (data+valor+tipo+título) → pula.
-  // 3) Conflito frouxo (data+valor+tipo, título diferente): provável duplicata
-  //    de um lançamento manual → resolvido pelas decisões do usuário.
-  const resolutions = parseResolutions(formData.get("resolutions"));
-
-  const externalIds = rows
-    .map((r) => r.external_id)
-    .filter((id): id is string => id !== null);
-
-  const existingExternalIds = new Set<string>();
-
-  if (externalIds.length > 0) {
-    const { data: existing } = await supabase
-      .from("transactions")
-      .select("external_id")
-      .eq("user_id", user.id)
-      .in("external_id", externalIds);
-
-    for (const row of existing ?? []) {
-      if (row.external_id) existingExternalIds.add(row.external_id as string);
-    }
+  const approved = parseReplacements(formData.get("replacements"));
+  if (!approved || formData.has("resolutions") || new Set(rows.map(r => r.key)).size !== rows.length) {
+    redirect("/dashboard/import?status=invalid");
   }
-
-  const contentRows = rows.filter((row) => !row.external_id);
-  const { exactKeys, looseMatches } = await loadExistingForImport(
-    supabase,
-    user.id,
-    source,
-    contentRows
+  const existing = await loadExistingForImport(
+    supabase, user.id, source, rows.filter(row => !row.external_id)
   );
+  if (!existing) redirect("/dashboard/import?status=error");
 
   const seenExternalIds = new Set<string>();
-  const replaceIds = new Set<string>();
-
-  const uniqueRows = rows.filter((row) => {
+  const records = [];
+  for (const row of rows) {
+    const decision = approved.get(row.key);
     if (row.external_id) {
-      if (
-        existingExternalIds.has(row.external_id) ||
-        seenExternalIds.has(row.external_id)
-      ) {
-        return false;
-      }
+      if (seenExternalIds.has(row.external_id)) continue;
       seenExternalIds.add(row.external_id);
-      return true;
-    }
-
-    // Re-import idêntico → pula silenciosamente.
-    if (exactKeys.has(contentKey(row.date, row.amount, row.type, row.title))) {
-      return false;
-    }
-
-    // Conflito com lançamento manual → decisão do usuário (default: manter).
-    const match = looseMatches.get(looseKey(row.date, row.amount, row.type));
-    if (match) {
-      if (resolutions[row.key] === "replace") {
-        replaceIds.add(match.id);
-        return true;
+    } else {
+      const match = existing.looseMatches.get(looseKey(row.date, row.amount, row.type));
+      if (decision && (match?.id !== decision.id || match.version !== decision.version)) {
+        redirect("/dashboard/import?status=stale");
       }
-      return false;
+      if (existing.exactKeys.has(contentKey(row.date, row.amount, row.type, row.title))) continue;
+      if (match && !decision) continue;
+      approved.delete(row.key);
     }
-
-    return true;
-  });
-  const skipped = rows.length - uniqueRows.length;
-
-  if (uniqueRows.length === 0) {
-    redirect(`/dashboard/import?status=duplicates&skipped=${skipped}`);
+    records.push({
+      replace_id: decision?.id ?? null,
+      replace_version: decision?.version ?? null,
+      ...source,
+      category_id: row.category_id && ownedCategoryIds.has(row.category_id) ? row.category_id : null,
+      title: row.title,
+      amount: row.amount,
+      type: row.type,
+      transaction_date: row.date,
+      external_id: row.external_id,
+    });
   }
+  if (approved.size) redirect("/dashboard/import?status=stale");
+  if (!records.length) redirect(`/dashboard/import?status=duplicates&skipped=${rows.length}`);
 
-  // "Substituir": remove os lançamentos existentes escolhidos pelo usuário.
-  if (replaceIds.size > 0) {
-    const { error: replaceError } = await supabase
-      .from("transactions")
-      .delete()
-      .eq("user_id", user.id)
-      .in("id", [...replaceIds]);
-
-    if (replaceError) {
-      console.error("Failed to replace transactions", replaceError);
-      redirect("/dashboard/import?status=error");
-    }
-  }
-
-  const records = uniqueRows.map((row) => ({
-    user_id: user.id,
-    category_id:
-      row.category_id && ownedCategoryIds.has(row.category_id)
-        ? row.category_id
-        : null,
-    account_id: source.account_id,
-    credit_card_id: source.credit_card_id,
-    title: row.title,
-    description: null,
-    amount: row.amount,
-    type: row.type,
-    transaction_date: row.date,
-    external_id: row.external_id,
-  }));
-
-  const { error } = await supabase.from("transactions").insert(records);
-
-  if (error) {
-    console.error("Failed to import transactions", error);
-    redirect("/dashboard/import?status=error");
-  }
+  const { data: saved, error } = await supabase.rpc("import_transactions", { p_rows: records });
+  if (error?.code === "P0001") redirect("/dashboard/import?status=stale");
+  if (error || typeof saved !== "number") redirect("/dashboard/import?status=error");
+  const skipped = rows.length - saved;
+  if (!saved) redirect(`/dashboard/import?status=duplicates&skipped=${skipped}`);
 
   revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
@@ -495,7 +436,7 @@ export async function createImportedTransactions(formData: FormData) {
 
   const params = new URLSearchParams({
     status: "created",
-    count: String(records.length),
+    count: String(saved),
   });
   if (skipped > 0) params.set("skipped", String(skipped));
   redirect(`/dashboard/import?${params.toString()}`);

@@ -51,25 +51,6 @@ async function contracts(db) {
     denied,
   );
   await db.query(insert, [ana]);
-  // Controle de D2. A ação atual ainda não usa uma transação única.
-  await assert.rejects(
-    db.transaction(async (tx) => {
-      assert.equal(
-        (await tx.query("delete from transactions where external_id='001'"))
-          .affectedRows,
-        1,
-      );
-      await tx.query(
-        "insert into transactions(user_id,title,amount,type,transaction_date) values ($1,'Teste',10,'expense','2027-02-29')",
-        [ana],
-      );
-    }),
-    { code: "22008" },
-  );
-  assert.deepEqual(
-    (await db.query("select amount::text from transactions")).rows,
-    [{ amount: "10.25" }],
-  );
   await assert.rejects(db.query(insert, [ana]), { code: "23505" });
   await db.query("insert into storage.objects values ('avatars',$1)", [
     ana + "/foto",
@@ -172,6 +153,7 @@ test("schema novo isola dois titulares, avatares e identificadores de extrato", 
   await db.exec(read("schema.sql"));
   await contracts(db);
   await ownership(db);
+  await atomicImport(db);
 });
 
 async function upgrade(db) {
@@ -195,6 +177,7 @@ test("reconciliação repetida preserva registros e políticas após os incremen
   );
   await contracts(db);
   await ownership(db);
+  await atomicImport(db);
 });
 
 async function catalog(db) {
@@ -339,3 +322,58 @@ insert into credit_cards(user_id,name,account_id) select '${bia}','Cartão',id f
     1,
   );
 });
+async function atomicImport(db) {
+  const rpc = async (rows) =>
+    (
+      await db.query("select public.import_transactions($1::jsonb) as saved", [
+        JSON.stringify(rows),
+      ])
+    ).rows[0].saved;
+  const item = {
+    title: "Loja",
+    type: "expense",
+    amount: 10.25,
+    transaction_date: "2028-02-29",
+  };
+  const original = (
+    await db.query(
+      "select id,updated_at::text as version from transactions where external_id='001'",
+    )
+  ).rows[0];
+  const replace = {
+    ...item,
+    replace_id: original.id,
+    replace_version: original.version,
+  };
+  await login(db, bia);
+  await assert.rejects(rpc([replace]), { code: "P0001" });
+  await login(db, ana);
+  await assert.rejects(rpc([{ ...replace, replace_version: "2000-01-01" }]), {
+    code: "P0001",
+  });
+  // Erro de FK na segunda linha após remoção deve desfazer o lote inteiro.
+  await assert.rejects(rpc([replace, { ...item, category_id: bia }]), {
+    code: "23503",
+  });
+  assert.deepEqual(
+    (await db.query("select id,amount::text from transactions")).rows,
+    [{ id: original.id, amount: "10.25" }],
+  );
+  await assert.rejects(rpc([replace, replace]), { code: "P0001" });
+  assert.equal(await rpc([replace]), 1);
+  await assert.rejects(rpc([replace]), { code: "P0001" });
+  assert.equal(await rpc([item]), 0);
+  const payment = { ...item, external_id: "002" };
+  assert.equal(await rpc([payment]), 1);
+  assert.equal(await rpc([payment]), 0);
+  assert.deepEqual(
+    (
+      await db.query(
+        "select count(*)::int as n,sum(amount)::text as total from transactions",
+      )
+    ).rows,
+    [{ n: 2, total: "20.50" }],
+  );
+  await db.exec("reset role; set role anon");
+  await assert.rejects(rpc([item]), denied);
+}

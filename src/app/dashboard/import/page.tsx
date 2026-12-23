@@ -73,6 +73,7 @@ export default async function ImportRoutePage({
   const allDuplicates = params?.status === "duplicates";
 
   const statusMessages: Record<string, string> = {
+    stale: "A revisão expirou ou há decisões conflitantes. Confira os lançamentos e revise o extrato novamente.",
     invalid: "Revise os dados da importação e tente novamente.",
     error: "Não foi possível concluir a importação agora. Tente novamente.",
   };
