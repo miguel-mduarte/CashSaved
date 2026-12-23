@@ -23,8 +23,13 @@ jobs:
       - run: npm ci
       - name: Controles, ESLint, tipos, testes, build e rotas
         env:
+          TZ: UTC
           QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && github.event.before) || '' }}
         run: npm run check
+      - name: Calendário e extratos no fuso de São Paulo
+        env:
+          TZ: America/Sao_Paulo
+        run: node --import tsx --test tests/financeiro.test.mjs tests/previsao.test.mjs tests/importacao.test.mjs
       - name: Dependências com alertas altos ou críticos
         run: npm run audit:deps
       - name: Login e acessibilidade no build validado

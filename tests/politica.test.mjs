@@ -24,7 +24,7 @@ test("bloqueia extratos, chaves e saídas geradas sem imprimir credenciais", () 
 test("migração publicada é preservada e schema consolidado pode evoluir", () => {
   for (const op of ["M", "D", "T"])
     assert.ok(inspectChange(op, "database/migrations/001.sql").length);
-  assert.deepEqual(inspectChange("A", "database/migrations/002.sql"), []);
+  assert.ok(inspectChange("A", "database/migrations/002.sql").length);
   assert.deepEqual(inspectChange("M", "database/schema.sql"), []);
 });
 test("reprova testes omitidos, pendentes, pulados ou abaixo do mínimo", () => {
@@ -58,6 +58,22 @@ test("incremento SQL novo precisa vir depois da última migração da base", () 
   );
   assert.deepEqual(
     inspectChange("A", "database/migrations/20260622_nova.sql", last),
+    [],
+  );
+});
+
+test("migrações precisam de data civil válida e extensão executada pelo ensaio", () => {
+  for (const name of [
+    "20270229_data.sql",
+    "20281301_mes.sql",
+    "20280601_teste.SQL",
+    "sub/20280601_teste.sql",
+    "20280601_teste.sql.txt",
+  ]) {
+    assert.ok(inspectChange("A", "database/migrations/" + name).length, name);
+  }
+  assert.deepEqual(
+    inspectChange("A", "database/migrations/20280229_ok.sql"),
     [],
   );
 });

@@ -34,6 +34,12 @@ try {
   for (const route of [
     "/",
     "/dashboard",
+    "/dashboard/accounts",
+    "/dashboard/categories",
+    "/dashboard/forecast",
+    "/dashboard/help",
+    "/dashboard/more",
+    "/dashboard/settings",
     "/dashboard/transactions",
     "/dashboard/import",
     "/dashboard/simulator",

@@ -9,9 +9,9 @@ const minimum = new Map([
   ["financeiro.test.mjs", 6],
   ["grafico.test.mjs", 1],
   ["previsao.test.mjs", 7],
-  ["politica.test.mjs", 5],
-  ["banco.test.mjs", 2],
-  ["importacao.test.mjs", 2],
+  ["politica.test.mjs", 6],
+  ["banco.test.mjs", 3],
+  ["importacao.test.mjs", 4],
 ]);
 const counts = new Map();
 const files = globSync("tests/**/*.test.mjs");

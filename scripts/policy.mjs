@@ -20,18 +20,25 @@ export function inspectFile(file, content) {
 }
 
 export function inspectChange(status, file, lastMigration) {
+  if (!/^database\/migrations\//i.test(file)) return [];
+  if (status !== "A")
+    return [
+      file + " · preserve o histórico SQL e crie uma migração incremental",
+    ];
+
+  const match =
+    /^database\/migrations\/(\d{4})(\d{2})(\d{2})_[a-z0-9_]+\.sql$/.exec(file);
+  if (!match) return [file + " · use AAAAMMDD_nome.sql na pasta de migrações"];
+  const [, year, month, day] = match;
+  const iso = `${year}-${month}-${day}`;
+  const date = new Date(iso);
   if (
-    status === "A" &&
-    lastMigration &&
-    /^database\/migrations\//i.test(file) &&
-    /\.sql$/i.test(file) &&
-    (!/^database\/migrations\/\d{8}_[a-z0-9_]+\.sql$/.test(file) ||
-      file <= lastMigration)
-  ) {
-    return [file + " · use AAAAMMDD_nome.sql após " + lastMigration];
-  }
-  return status !== "A" && /^database\/migrations\/.+\.sql$/i.test(file)
-    ? [`${file} · preserve o histórico SQL e crie uma migração incremental`]
+    !Number.isFinite(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== iso
+  )
+    return [file + " · data de migração inválida"];
+  return lastMigration && file <= lastMigration
+    ? [file + " · use um nome posterior a " + lastMigration]
     : [];
 }
 
