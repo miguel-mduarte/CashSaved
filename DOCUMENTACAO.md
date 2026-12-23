@@ -140,7 +140,7 @@ Fluxo: **Upload → Detecção do banco → Parser → Normalização → Catego
 - **Categorização automática** (`categorize.ts`): aprende do histórico já categorizado do usuário e cai para regras estáticas; limpa ruído bancário antes de casar; só sugere categorias do mesmo tipo.
 - **Tela de revisão**: lista editável com categoria por linha, remoção, contagem de categorizadas e escolha obrigatória de **conta/cartão de destino**.
 - **Conflitos** por conteúdo para linhas sem identificador. Quando presente, o identificador externo tem precedência, inclusive no CSV Nubank. O índice único parcial combina usuário e external_id, sem separar contas.
-- **Inserção em lote** (`createImportedTransactions`, até 5000 linhas). O servidor pode descartar linhas inválidas e remover categorias não reconhecidas. A substituição exclui antes de inserir em outra chamada. Veja [D2 e D4](docs/auditoria-qualidade.md).
+- **Inserção em lote** (`createImportedTransactions`, até 5000 linhas). O servidor rejeita o lote se parseRows descartar alguma linha. Categorias não reconhecidas podem ser removidas. A confirmação envia o ID e a versão do candidato. A função import_transactions valida o vínculo e substitui na mesma transação. [Decisão, implantação e limites](docs/adr/002-integridade-e-importacao.md).
 
 Detalhes técnicos do PDF (Mercado Pago):
 - Texto extraído no navegador via `pdfjs-dist`, preservando a **ordem do content-stream** (reconstruir por geometria embaralharia as colunas Valor/Saldo).
@@ -216,7 +216,7 @@ Convenções:
 ## 7. Segurança
 
 - **RLS** habilitado em todas as tabelas de usuário; políticas baseadas em `auth.uid()` (select/insert/update/delete do próprio dado).
-- O isolamento de linhas por RLS não garante que referências entre tabelas pertençam ao mesmo titular. Veja [D1](docs/backlog.md).
+- Além da RLS, cinco chaves estrangeiras compostas exigem o mesmo titular para vínculos privados de cartões, transações e investimentos. O ajuste de planejamento tem política própria. Esta descrição acompanha o schema versionado, sem afirmar que o banco hospedado recebeu as migrações.
 - **Grants** explícitos para `authenticated`.
 - **Storage**: bucket público `avatars`; políticas permitem que cada usuário gerencie apenas objetos sob a pasta com o próprio id (`(storage.foldername(name))[1] = auth.uid()::text`).
 - Extratos importados são processados no cliente e **não** são armazenados.
@@ -239,6 +239,8 @@ Convenções:
 | `20260620_planned_expense_interval.sql` | Intervalo de recorrência (a cada N meses) |
 | `20260620_transactions_external_id.sql` | Deduplicação por identificador |
 | `20260621_full_schema_reconcile.sql` | Reconciliação consolidada |
+| `20261223_01_ownership.sql` | Integridade entre titulares, PostgreSQL 15+ |
+| `20261223_02_atomic_import.sql` | Substituição transacional e controle de versão |
 
 ## 9. Estrutura de pastas
 

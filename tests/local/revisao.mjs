@@ -1,0 +1,112 @@
+import { createServerClient } from "@supabase/ssr";
+import { chromium } from "playwright-core";
+import { createRequire } from "node:module";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import assert from "node:assert/strict";
+
+export async function review(url, key, session, read, db) {
+  const cookies = new Map();
+  const auth = createServerClient(url, key, {
+    cookies: {
+      getAll: () => Array.from(cookies, ([name, value]) => ({ name, value })),
+      setAll: (items) =>
+        items.forEach(({ name, value }) => cookies.set(name, value)),
+    },
+  });
+  const { error } = await auth.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  });
+  assert.ok(!error);
+  const host = "127.0.0.1";
+  const probe = createServer().listen(0, host);
+  await once(probe, "listening");
+  const port = String(probe.address().port);
+  const origin = "http://" + host + ":" + port;
+  await new Promise((resolve) => probe.close(resolve));
+  const require = createRequire(import.meta.url);
+  const app = spawn(
+    process.execPath,
+    [require.resolve("next/dist/bin/next"), "dev", "-H", host, "-p", port],
+    {
+      env: {
+        ...process.env,
+        NEXT_TELEMETRY_DISABLED: "1",
+        PONK_LOCAL_TEST: "1",
+        NEXT_PUBLIC_SUPABASE_URL: url,
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
+      },
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  );
+  let browser;
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(Error("Next não iniciou")),
+        60000,
+      );
+      app.stdout.on("data", (chunk) => {
+        if (/Ready in/i.test(String(chunk))) {
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
+      app.on("exit", () => {
+        clearTimeout(timeout);
+        reject(Error("Next encerrou antes da revisão"));
+      });
+    });
+    browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+    const page = await browser.newPage();
+    page.setDefaultTimeout(60000);
+    await page
+      .context()
+      .addCookies(
+        Array.from(cookies, ([name, value]) => ({ name, value, url: origin })),
+      );
+    await page.route("**/*", (route) =>
+      [origin, url].includes(new URL(route.request().url()).origin)
+        ? route.continue()
+        : route.abort(),
+    );
+    async function confirm(stale) {
+      await page.goto(origin + "/dashboard/import");
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "teste.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "Data Lançamento;Histórico;Descrição;Valor;Saldo\n29/02/2028;Pix;Revisado;-10,25;0",
+        ),
+      });
+      await page.getByRole("button", { name: /Importar 1 transação/i }).click();
+      const replace = page.getByRole("button", {
+        name: "Substituir pelas importadas",
+      });
+      await replace.waitFor();
+      if (stale) {
+        const { id } = await read();
+        const { error } = await db
+          .from("transactions")
+          .update({ title: "Editado" })
+          .eq("id", id);
+        assert.ok(!error);
+      }
+      await replace.click();
+      await page.waitForURL(
+        (u) => u.searchParams.get("status") === (stale ? "stale" : "created"),
+      );
+      assert.equal((await read()).title, stale ? "Editado" : "Revisado");
+    }
+    await confirm(true);
+    await confirm(false);
+    console.log(
+      "Revisão autenticada: edição concorrente preservada e substituição confirmada.",
+    );
+  } finally {
+    await browser?.close();
+    app.kill("SIGTERM");
+  }
+}
