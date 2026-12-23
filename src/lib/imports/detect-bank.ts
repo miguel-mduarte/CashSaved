@@ -1,3 +1,4 @@
+import { StatementAmountError } from "@/lib/imports/normalize";
 import { parseInterCsv } from "@/lib/imports/parsers/inter";
 import { parseMercadoPagoPdf } from "@/lib/imports/parsers/mercado-pago";
 import { parseNubankCsv } from "@/lib/imports/parsers/nubank";
@@ -69,10 +70,22 @@ export function parseStatement(
     };
   }
 
+  try {
+    return parseDetected(detection, content);
+  } catch (error) {
+    if (!(error instanceof StatementAmountError)) throw error;
+    return {
+      ok: false,
+      error: `Valor inválido no extrato (${detection.format === "ofx" ? "movimento" : "linha"} ${error.position}). Confira o formato, os centavos e o limite de R$ 9.999.999.999,99. Nenhuma linha foi importada.`,
+    };
+  }
+}
+
+function parseDetected(detection: StatementDetection, content: string): ParseStatementResult {
   let transactions;
 
   if (detection.format === "ofx") {
-    transactions = parseOfx(content);
+    transactions = parseOfx(content, { strict: true });
   } else if (detection.bank === "mercado-pago") {
     transactions = parseMercadoPagoPdf(content);
   } else if (detection.bank === "inter") {

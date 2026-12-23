@@ -121,14 +121,14 @@ function generateInsights(months: ForecastMonth[]): Insight[] {
     .find(
       (m) =>
         m.commitment !== null &&
-        m.commitment >= 0.8 &&
+        m.risk !== "healthy" &&
         m.risk !== "critical" &&
         !criticalMonths.some((c) => c.key === m.key)
     );
   if (lowMargin && insights.every((i) => i.type !== "warning")) {
     insights.push({
       type: "warning",
-      message: `Sua margem livre cairá abaixo de 20% em ${lowMargin.label}.`,
+      message: `Sua margem livre será de 20% ou menos em ${lowMargin.label}.`,
     });
   }
 

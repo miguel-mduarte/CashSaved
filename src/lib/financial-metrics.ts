@@ -1,3 +1,4 @@
+import { cents, reais } from "@/lib/money";
 import type { Transaction } from "@/types/transaction";
 
 export type Category = {
@@ -28,10 +29,6 @@ const fallbackCategoryColors = [
   "var(--chart-4)",
   "var(--chart-5)",
 ];
-
-function toAmount(value: Transaction["amount"]) {
-  return Number(value);
-}
 
 export function getMonthRange(date = new Date()) {
   const start = new Date(date.getFullYear(), date.getMonth(), 1);
@@ -79,7 +76,7 @@ export function calculateFinancialMetrics({
   let monthlyExpense = 0;
 
   transactions.forEach((transaction) => {
-    const amount = toAmount(transaction.amount);
+    const amount = cents(transaction.amount);
 
     if (transaction.type === "income") {
       monthlyIncome += amount;
@@ -113,14 +110,15 @@ export function calculateFinancialMetrics({
   const categoryBreakdown = [...expensesByCategory.values()]
     .map((item) => ({
       ...item,
+      amount: reais(item.amount),
       percentage: monthlyExpense > 0 ? (item.amount / monthlyExpense) * 100 : 0,
     }))
     .sort((a, b) => b.amount - a.amount);
 
   return {
-    monthlyBalance: monthlyIncome - monthlyExpense,
-    monthlyIncome,
-    monthlyExpense,
+    monthlyBalance: reais(monthlyIncome - monthlyExpense),
+    monthlyIncome: reais(monthlyIncome),
+    monthlyExpense: reais(monthlyExpense),
     categoryBreakdown,
   };
 }

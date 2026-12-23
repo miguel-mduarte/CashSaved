@@ -1,4 +1,5 @@
 "use server";
+import { parseMoney } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -33,28 +34,6 @@ function isCardBrand(value: string): value is CardBrand {
 
 function isAccountColor(value: string) {
   return accountColors.some((color) => color.value === value);
-}
-
-// Saldo pode ser negativo; limites e faturas devem ser >= 0.
-function parseMoney(
-  value: FormDataEntryValue | null,
-  { allowNegative = false }: { allowNegative?: boolean } = {}
-) {
-  if (typeof value !== "string" || value.trim() === "") {
-    return null;
-  }
-
-  const amount = Number(value.replace(",", "."));
-
-  if (!Number.isFinite(amount)) {
-    return null;
-  }
-
-  if (!allowNegative && amount < 0) {
-    return null;
-  }
-
-  return Number(amount.toFixed(2));
 }
 
 function parseDay(value: FormDataEntryValue | null) {

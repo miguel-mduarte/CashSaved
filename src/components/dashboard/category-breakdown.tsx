@@ -1,4 +1,5 @@
 "use client";
+import { sumMoney } from "@/lib/money";
 
 import { categorySegments } from "@/components/dashboard/category-segments";
 import { useState } from "react";
@@ -96,7 +97,7 @@ function BarsView({ items }: { items: CategoryBreakdownItem[] }) {
 }
 
 function DonutView({ items }: { items: CategoryBreakdownItem[] }) {
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  const total = sumMoney(items.map(item => item.amount));
 
   const segments = categorySegments(items, CIRCUMFERENCE, SEGMENT_GAP);
 

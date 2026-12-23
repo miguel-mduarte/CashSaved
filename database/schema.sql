@@ -55,7 +55,9 @@ create table transactions (
   title text not null,
   description text,
 
-  amount numeric(12,2) not null,
+  amount numeric not null
+    constraint transactions_amount_money
+    check (amount between 0.01 and 9999999999.99 and amount = trunc(amount, 2)),
 
   type text not null check (
     type in ('income', 'expense')
@@ -82,7 +84,9 @@ create table planned_expenses (
 
   title text not null,
   description text,
-  amount numeric(12,2) not null check (amount > 0),
+  amount numeric not null check (amount > 0)
+    constraint planned_expenses_amount_money
+    check (amount between 0.01 and 9999999999.99 and amount = trunc(amount, 2)),
   type text not null default 'expense' check (
     type in ('income', 'expense')
   ),
@@ -111,7 +115,9 @@ create table planned_expense_overrides (
   month date not null,
   title text,
   description text,
-  amount numeric(12,2) check (amount > 0),
+  amount numeric check (amount > 0)
+    constraint planned_expense_overrides_amount_money
+    check (amount between 0.01 and 9999999999.99 and amount = trunc(amount, 2)),
   expected_date date,
   is_skipped boolean not null default false,
 
@@ -212,7 +218,9 @@ create table investment_transactions (
 
   quantity numeric(20,8) not null check (quantity >= 0),
   price numeric(20,8) not null check (price >= 0),
-  fees numeric(12,2) not null default 0 check (fees >= 0),
+  fees numeric not null default 0 check (fees >= 0)
+    constraint investment_transactions_fees_money
+    check (fees between 0 and 9999999999.99 and fees = trunc(fees, 2)),
 
   currency text not null default 'BRL',
 
@@ -257,7 +265,9 @@ create table accounts (
     type in ('checking', 'savings', 'cash', 'investment')
   ),
 
-  initial_balance numeric(12,2) not null default 0,
+  initial_balance numeric not null default 0
+    constraint accounts_initial_balance_money
+    check (initial_balance between -9999999999.99 and 9999999999.99 and initial_balance = trunc(initial_balance, 2)),
   color text,
 
   created_at timestamptz not null default now(),
@@ -281,8 +291,12 @@ create table credit_cards (
     brand in ('visa', 'mastercard', 'elo', 'amex', 'hipercard', 'other')
   ),
 
-  credit_limit numeric(12,2) not null default 0 check (credit_limit >= 0),
-  used_amount numeric(12,2) not null default 0 check (used_amount >= 0),
+  credit_limit numeric not null default 0 check (credit_limit >= 0)
+    constraint credit_cards_credit_limit_money
+    check (credit_limit between 0 and 9999999999.99 and credit_limit = trunc(credit_limit, 2)),
+  used_amount numeric not null default 0 check (used_amount >= 0)
+    constraint credit_cards_used_amount_money
+    check (used_amount between 0 and 9999999999.99 and used_amount = trunc(used_amount, 2)),
 
   closing_day smallint check (closing_day is null or (closing_day between 1 and 31)),
   due_day smallint check (due_day is null or (due_day between 1 and 31)),
@@ -845,6 +859,15 @@ begin
   if owner_id is null or jsonb_typeof(p_rows) is distinct from 'array'
      or jsonb_array_length(p_rows) not between 1 and 5000 then
     raise exception 'Invalid import';
+  end if;
+
+  -- Validar antes de substituir registros e antes de qualquer coerção de escala.
+  if exists (
+    select 1 from jsonb_to_recordset(p_rows) as r(amount numeric)
+    where r.amount is null or r.amount not between 0.01 and 9999999999.99
+       or r.amount <> trunc(r.amount, 2)
+  ) then
+    raise exception 'Invalid monetary amount' using errcode = '22003';
   end if;
 
   -- Serializa importações do mesmo titular antes de reavaliar duplicatas.

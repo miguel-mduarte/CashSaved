@@ -1,4 +1,5 @@
 "use client";
+import { maxMoney } from "@/lib/money";
 
 import {
   ArrowRight,
@@ -38,6 +39,14 @@ function installmentLabel(installments: number) {
   return installments === 1 ? "À vista" : `${installments}x`;
 }
 
+function scheduleLabel(scenario: InstallmentScenario) {
+  const { amounts, installmentAmount } = scenario;
+  const firstHigher = amounts.findIndex(value => value !== installmentAmount);
+  if (firstHigher < 0) return amounts.length === 1 ? formatCurrency(installmentAmount)
+    : `${amounts.length}× ${formatCurrency(installmentAmount)}`;
+  return `${firstHigher}× ${formatCurrency(installmentAmount)} + ${amounts.length - firstHigher}× ${formatCurrency(amounts[firstHigher])}`;
+}
+
 function betterStartMonthMessage(better: BetterStartMonth) {
   const { recommended, label } = better;
 
@@ -45,9 +54,7 @@ function betterStartMonthMessage(better: BetterStartMonth) {
     return `Começando em ${label}, você consegue pagar à vista sem comprometer sua previsão.`;
   }
 
-  return `Começando em ${label}, você consegue pagar em ${recommended.installments}x de ${formatCurrency(
-    recommended.installmentAmount
-  )} sem comprometer sua previsão.`;
+  return `Começando em ${label}, você consegue pagar em ${scheduleLabel(recommended)} sem comprometer sua previsão.`;
 }
 
 function ScenarioCard({
@@ -86,12 +93,7 @@ function ScenarioCard({
       </div>
 
       <div className="text-lg font-semibold tabular-nums">
-        {formatCurrency(scenario.installmentAmount)}
-        {scenario.installments > 1 ? (
-          <span className="ml-1 text-xs font-normal text-muted-foreground">
-            /mês
-          </span>
-        ) : null}
+        {scheduleLabel(scenario)}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -101,7 +103,7 @@ function ScenarioCard({
             riskBadgeClass[scenario.worstRisk]
           )}
         >
-          {forecastRiskLabels[scenario.worstRisk]}
+          {scenario.installmentsBeyondHorizon ? "Análise parcial" : forecastRiskLabels[scenario.worstRisk]}
         </span>
         <span className="text-muted-foreground">
           Saldo mín.{" "}
@@ -129,7 +131,7 @@ function ScenarioCard({
       {scenario.installmentsBeyondHorizon > 0 ? (
         <div className="text-xs text-muted-foreground">
           {scenario.installmentsBeyondHorizon} parcela
-          {scenario.installmentsBeyondHorizon > 1 ? "s" : ""} além dos 12 meses
+          {scenario.installmentsBeyondHorizon > 1 ? "s" : ""} fora da previsão, totalizando {formatCurrency(scenario.amountBeyondHorizon)}.
         </div>
       ) : null}
     </button>
@@ -259,24 +261,23 @@ export function InstallmentSimulator({
     setResetKey((k) => k + 1);
   }
 
+  const customCount = Number(customInstallments);
+  const invalidTerm = customInstallments !== "" && (
+    !Number.isInteger(customCount) || customCount < 2 ||
+    customCount > Math.min(48, Math.round(amount * 100))
+  );
+
   const options = useMemo(() => {
     const base = [1, 3, 6, 12];
-    const custom = parseInt(customInstallments, 10);
-
-    if (
-      Number.isFinite(custom) &&
-      custom >= 2 &&
-      custom <= 48 &&
-      !base.includes(custom)
-    ) {
-      base.push(custom);
+    if (!invalidTerm && customCount >= 2 && !base.includes(customCount)) {
+      base.push(customCount);
     }
 
     return base.sort((a, b) => a - b);
-  }, [customInstallments]);
+  }, [customCount, invalidTerm]);
 
   const comparison = useMemo(() => {
-    if (amount <= 0 || !isValidDate(purchaseDate)) {
+    if (amount <= 0 || amount > maxMoney || !isValidDate(purchaseDate)) {
       return null;
     }
 
@@ -292,7 +293,7 @@ export function InstallmentSimulator({
   const activeScenario = comparison
     ? (comparison.scenarios.find(
         (scenario) => scenario.installments === selectedInstallments
-      ) ?? comparison.recommended)
+      ) ?? comparison.recommended ?? comparison.scenarios[0])
     : null;
 
   const betterStart = comparison?.betterStartMonth ?? null;
@@ -347,6 +348,8 @@ export function InstallmentSimulator({
                 Comparar também (parcelas)
               </FieldLabel>
               <Input
+                aria-invalid={invalidTerm}
+                aria-describedby="installment-help"
                 id="installment-custom"
                 type="number"
                 min="2"
@@ -356,8 +359,9 @@ export function InstallmentSimulator({
                 onChange={(event) => setCustomInstallments(event.target.value)}
                 placeholder="Ex: 10"
               />
-              <p className="text-xs text-muted-foreground">
-                Já comparamos à vista, 3x, 6x e 12x automaticamente.
+              <p id="installment-help" className="text-xs text-muted-foreground">
+                Comparamos à vista, 3x, 6x e 12x quando cada parcela vale ao menos R$ 0,01.
+                {invalidTerm && " Prazo indisponível para este valor."}
               </p>
             </Field>
 
@@ -381,12 +385,12 @@ export function InstallmentSimulator({
                 <div
                   className={cn(
                     "flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm",
-                    comparison.recommended.feasible
+                    comparison.recommended?.feasible
                       ? "border-success/30 bg-success/10 text-success"
                       : "border-destructive/30 bg-destructive/10 text-destructive"
                   )}
                 >
-                  {comparison.recommended.feasible ? (
+                  {comparison.recommended?.feasible ? (
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                   ) : (
                     <Sparkles className="mt-0.5 size-4 shrink-0" />
@@ -421,7 +425,7 @@ export function InstallmentSimulator({
                       scenario={scenario}
                       isRecommended={
                         scenario.installments ===
-                        comparison.recommended.installments
+                        comparison.recommended?.installments
                       }
                       isActive={
                         scenario.installments === activeScenario?.installments

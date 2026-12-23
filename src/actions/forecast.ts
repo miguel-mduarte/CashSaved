@@ -1,4 +1,5 @@
 "use server";
+import { positiveMoney as normalizeAmount } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,16 +15,6 @@ const plannedRecurrences = new Set<PlannedRecurrence>([
 
 function normalizeText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function normalizeAmount(value: FormDataEntryValue | null) {
-  const amount = Number(normalizeText(value).replace(",", "."));
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return null;
-  }
-
-  return Number(amount.toFixed(2));
 }
 
 function isUuid(value: string) {

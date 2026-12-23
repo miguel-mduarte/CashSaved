@@ -8,7 +8,7 @@ Base auditada em 3cbb331 e revisitada em cbd4621, com develop em 3da8338. A [aud
 | --- | --- | --- | --- |
 | D1 | P0 · crítica · G | Correção local em d66351f. Cinco relações privadas testadas em inclusão e edição. | Revisar legado, locks e restauração. Aplicação remota pendente. |
 | D2 | P0 · crítica · G | Correção local em 0913410. Rollback, edição concorrente, reenvio e confirmação testados. | D1. Revisar compatibilidade e suspender clientes antigos antes de liberar a RPC e a aplicação. |
-| D3 | P1 · alta · M | Comprovado. Banco aceita transação zero e simulador pode gerar parcela negativa. | Aprovar política de precisão e resíduos. Testar 3 centavos em 6 parcelas, limite da coluna e reconciliação. |
+| D3 | P1 · alta · M | [Precisão e prazos](adr/003-precisao-monetaria.md) com regressões em previsão, painel, importação e PostgreSQL local. | Revisar legado, dependências e locks antes de qualquer aplicação remota. |
 | D4 | P1 · alta · M | Comprovado. Validação parcial admite data impossível, origem vazia e categoria de tipo incompatível. | Contrato único de validação, sem quebrar lançamentos manuais antigos. Rejeitar lote inválido com erro por linha. |
 | D5 | P1 · alta · G | Risco de colisão entre contas e duplicidade concorrente sem identificador. | D2. Distinguir reenvio do mesmo lote de dois pagamentos iguais. Testar duas sessões. |
 | D6 | P1 · alta · G | Risco de venda acima da posição e soma entre moedas. | Definir moeda e ordem contábil. Duas vendas simultâneas não podem consumir a mesma posição. |

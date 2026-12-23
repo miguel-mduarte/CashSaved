@@ -1,4 +1,5 @@
 "use server";
+import { positiveMoney } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -73,13 +74,12 @@ function parseRows(payload: unknown): ParsedRow[] | null {
     }
 
     const record = entry as Record<string, unknown>;
-    const amount = Number(record.amount);
+    const amount = positiveMoney(record.amount);
 
     if (
       !isValidDate(record.date) ||
       !isTransactionType(record.type) ||
-      !Number.isFinite(amount) ||
-      amount <= 0
+      amount === null
     ) {
       continue;
     }
@@ -109,7 +109,7 @@ function parseRows(payload: unknown): ParsedRow[] | null {
       key,
       date: record.date as string,
       title,
-      amount: Number(amount.toFixed(2)),
+      amount,
       type: record.type as TransactionType,
       category_id: typeof categoryId === "string" ? categoryId : null,
       external_id: externalId,

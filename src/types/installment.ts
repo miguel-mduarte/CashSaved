@@ -19,7 +19,9 @@ export type SimulatedMonth = ForecastMonth & {
 // Resultado de simular a compra em um número específico de parcelas.
 export type InstallmentScenario = {
   installments: number;
-  // Valor de cada parcela (para 1x, é o valor total).
+  // Primeira parcela e cronograma integral em reais.
+  amounts: number[];
+  amountBeyondHorizon: number;
   installmentAmount: number;
   totalAmount: number;
   firstMonthKey: string;
@@ -34,7 +36,7 @@ export type InstallmentScenario = {
   minCumulativeBalance: number;
   // Maior comprometimento de renda no horizonte; null se nenhum mês tem receita.
   maxCommitment: number | null;
-  // Saldo acumulado nunca fica negativo no horizonte.
+  // Prazo completo e saldo acumulado nunca negativo.
   feasible: boolean;
   // Meses com parcela em que a receita não cobre o mês e é preciso usar a reserva.
   monthsUsingAccumulatedBalance: number;
@@ -55,7 +57,7 @@ export type BetterStartMonth = {
 
 export type InstallmentComparison = {
   scenarios: InstallmentScenario[];
-  recommended: InstallmentScenario;
+  recommended: InstallmentScenario | null;
   reason: string;
   // Pior risco da linha de base (sem a compra), para contextualizar.
   baselineWorstRisk: ForecastRisk;

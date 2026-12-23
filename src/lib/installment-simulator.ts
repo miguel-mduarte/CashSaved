@@ -1,4 +1,5 @@
-import { riskFor } from "@/lib/forecast-engine";
+import { cents, positiveMoney, reais, sumMoney } from "@/lib/money";
+import { moneyRisk } from "@/lib/forecast-engine";
 import type { ForecastMonth, ForecastRisk } from "@/types/forecast";
 import type {
   BetterStartMonth,
@@ -13,10 +14,6 @@ const riskRank: Record<ForecastRisk, number> = {
   risk: 2,
   critical: 3,
 };
-
-function round2(value: number) {
-  return Math.round(value * 100) / 100;
-}
 
 function worseRisk(a: ForecastRisk, b: ForecastRisk) {
   return riskRank[b] > riskRank[a] ? b : a;
@@ -33,27 +30,25 @@ function addMonthsToKey(key: string, months: number) {
   )}`;
 }
 
-// Distribui o valor total em N parcelas por mês a partir da data da compra.
-// A última parcela absorve a diferença de arredondamento.
-function installmentsByMonth(
-  purchaseKey: string,
-  totalAmount: number,
-  installments: number
-) {
-  const base = round2(totalAmount / installments);
-  const map = new Map<string, number>();
+function validTerm(total: number, count: number) {
+  return Number.isInteger(count) && count >= 1 && count <= Math.min(48, total);
+}
 
-  for (let index = 0; index < installments; index += 1) {
-    const key = addMonthsToKey(purchaseKey, index);
-    const value =
-      index === installments - 1
-        ? round2(totalAmount - base * (installments - 1))
-        : base;
-
-    map.set(key, round2((map.get(key) ?? 0) + value));
+export function distributeInstallments(totalAmount: number, count: number) {
+  if (
+    positiveMoney(totalAmount) === null ||
+    !validTerm(cents(totalAmount), count)
+  ) {
+    throw new RangeError(
+      "Cada parcela deve ter ao menos um centavo e o prazo máximo é 48 meses."
+    );
   }
-
-  return map;
+  const total = cents(totalAmount);
+  const base = Math.floor(total / count);
+  const firstHigher = count - (total % count);
+  return Array.from({ length: count }, (_, i) =>
+    reais(base + Number(i >= firstHigher))
+  );
 }
 
 type SimulateInput = {
@@ -72,7 +67,10 @@ export function simulateInstallment({
   purchaseDate,
 }: SimulateInput): InstallmentScenario {
   const purchaseKey = purchaseDate.slice(0, 7);
-  const byMonth = installmentsByMonth(purchaseKey, totalAmount, installments);
+  const amounts = distributeInstallments(totalAmount, installments);
+  const byMonth = new Map(
+    amounts.map((value, index) => [addMonthsToKey(purchaseKey, index), value])
+  );
   const horizonKeys = new Set(baseMonths.map((month) => month.key));
 
   let running = startingBalance;
@@ -84,15 +82,16 @@ export function simulateInstallment({
 
   const months = baseMonths.map((month) => {
     const installmentAmount = byMonth.get(month.key) ?? 0;
-    const expenses = round2(month.expenses + installmentAmount);
-    const projectedBalance = round2(month.income - expenses);
-    const cumulativeBalance = round2(running + projectedBalance);
+    const expenses = sumMoney([month.expenses, installmentAmount]);
+    const projectedBalance = sumMoney([month.income, -expenses]);
+    const cumulativeBalance = sumMoney([running, projectedBalance]);
     const commitment = month.income > 0 ? expenses / month.income : null;
-    const risk = riskFor({ commitment, cumulativeBalance });
+    const risk = moneyRisk(month.income, expenses, cumulativeBalance);
     // A receita do mês cobre tudo? Caso contrário, o déficit sai da reserva.
     const coveredByIncome = projectedBalance >= 0;
     const usesAccumulatedBalance = !coveredByIncome && cumulativeBalance >= 0;
 
+    const monthStart = running;
     running = cumulativeBalance;
     minCumulativeBalance = Math.min(minCumulativeBalance, cumulativeBalance);
     if (commitment !== null) {
@@ -102,6 +101,7 @@ export function simulateInstallment({
 
     const simulated: SimulatedMonth = {
       ...month,
+      startingBalance: monthStart,
       expenses,
       projectedBalance,
       cumulativeBalance,
@@ -124,16 +124,14 @@ export function simulateInstallment({
     return simulated;
   });
 
-  let installmentsBeyondHorizon = 0;
-  for (let index = 0; index < installments; index += 1) {
-    if (!horizonKeys.has(addMonthsToKey(purchaseKey, index))) {
-      installmentsBeyondHorizon += 1;
-    }
-  }
+  const outside = amounts.filter(
+    (_, i) => !horizonKeys.has(addMonthsToKey(purchaseKey, i))
+  );
 
   return {
     installments,
-    installmentAmount: round2(totalAmount / installments),
+    installmentAmount: amounts[0],
+    amounts,
     totalAmount,
     firstMonthKey: purchaseKey,
     lastMonthKey: addMonthsToKey(purchaseKey, installments - 1),
@@ -145,20 +143,19 @@ export function simulateInstallment({
         ? startingBalance
         : minCumulativeBalance,
     maxCommitment,
-    feasible: minCumulativeBalance >= 0,
+    feasible: outside.length === 0 && minCumulativeBalance >= 0,
     monthsUsingAccumulatedBalance,
-    installmentsBeyondHorizon,
+    installmentsBeyondHorizon: outside.length,
+    amountBeyondHorizon: sumMoney(outside),
   };
 }
 
 function describeRecommendation(
   scenario: InstallmentScenario,
-  kind: "infeasible" | "cash" | "healthy" | "attention" | "tight"
+  kind: "cash" | "healthy" | "attention" | "tight"
 ): string {
   const installmentLabel =
-    scenario.installments === 1
-      ? "à vista"
-      : `${scenario.installments}x`;
+    scenario.installments === 1 ? "à vista" : `${scenario.installments}x`;
 
   const reserveMonths = scenario.monthsUsingAccumulatedBalance;
   const reserveNote =
@@ -169,8 +166,6 @@ function describeRecommendation(
       : "";
 
   switch (kind) {
-    case "infeasible":
-      return "Mesmo no parcelamento mais longo seu saldo fica negativo em algum mês. Considere adiar a compra ou reduzir o valor.";
     case "cash":
       return `Você consegue pagar à vista sem comprometer seu saldo nos próximos meses.${reserveNote}`;
     case "healthy":
@@ -203,7 +198,8 @@ export function compareInstallmentScenarios({
   purchaseDate,
   options,
 }: CompareInput): InstallmentComparison {
-  const scenarios = options
+  const validOptions = options.filter((n) => validTerm(cents(totalAmount), n));
+  const scenarios = validOptions
     .slice()
     .sort((a, b) => a - b)
     .map((installments) =>
@@ -231,15 +227,12 @@ export function compareInstallmentScenarios({
     isSafeScenario(scenario, baselineWorstRisk)
   );
 
-  let recommended: InstallmentScenario;
-  let kind: Parameters<typeof describeRecommendation>[1];
+  const complete = scenarios.filter((s) => s.installmentsBeyondHorizon === 0);
+  let recommended: InstallmentScenario | null;
+  let kind: Parameters<typeof describeRecommendation>[1] = "tight";
 
   if (feasible.length === 0) {
-    // Nenhum prazo evita saldo negativo: indicar o que menos prejudica.
-    recommended = scenarios.reduce((best, current) =>
-      current.minCumulativeBalance > best.minCumulativeBalance ? current : best
-    );
-    kind = "infeasible";
+    recommended = null;
   } else {
     const acceptable = feasible.filter(
       (scenario) => riskRank[scenario.worstRisk] <= riskRank.attention
@@ -271,7 +264,7 @@ export function compareInstallmentScenarios({
         baseMonths,
         startingBalance,
         totalAmount,
-        options,
+        options: validOptions,
         afterKey: purchaseDate.slice(0, 7),
         baselineWorstRisk,
       });
@@ -279,7 +272,11 @@ export function compareInstallmentScenarios({
   return {
     scenarios,
     recommended,
-    reason: describeRecommendation(recommended, kind),
+    reason: recommended
+      ? describeRecommendation(recommended, kind)
+      : complete.length
+        ? "Nos prazos avaliados por inteiro, o saldo fica negativo. Considere adiar a compra ou reduzir o valor."
+        : "Sem prazo válido inteiramente dentro da previsão. Não há recomendação.",
     baselineWorstRisk,
     hasSafeOption,
     betterStartMonth,

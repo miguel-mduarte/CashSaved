@@ -23,7 +23,7 @@ export function parseMercadoPagoPdf(content: string): ImportedTransaction[] {
   let buffer: string[] = [];
   let started = false;
 
-  for (const rawLine of splitLines(content)) {
+  for (const [index, rawLine] of splitLines(content).entries()) {
     const line = rawLine.trim();
 
     if (line === "") {
@@ -64,7 +64,7 @@ export function parseMercadoPagoPdf(content: string): ImportedTransaction[] {
       const transaction = toImportedTransaction({
         date: `${year}-${month}-${day}`,
         description,
-        signedAmount: parseBrazilianCurrency(terminator[2]),
+        signedAmount: parseBrazilianCurrency(terminator[2], index + 1),
         externalId: terminator[1],
       });
 

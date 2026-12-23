@@ -1,4 +1,5 @@
 "use server";
+import { parseMoney } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -21,13 +22,6 @@ function normalizePositiveNumber(value: FormDataEntryValue | null) {
   const number = Number(normalized);
 
   return Number.isFinite(number) && number > 0 ? number : null;
-}
-
-function normalizeNonNegativeNumber(value: FormDataEntryValue | null) {
-  const normalized = normalizeText(value).replace(",", ".");
-  const number = Number(normalized || "0");
-
-  return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
 function isUuid(value: string) {
@@ -104,7 +98,7 @@ export async function createInvestmentOperation(formData: FormData) {
   const market = normalizeText(formData.get("market")).toUpperCase();
   const transactionDate = normalizeText(formData.get("transaction_date"));
   const notes = normalizeText(formData.get("notes"));
-  const fees = normalizeNonNegativeNumber(formData.get("fees"));
+  const fees = parseMoney(normalizeText(formData.get("fees")) || "0");
   const rawPrice = normalizePositiveNumber(formData.get("price"));
   const rawQuantity = normalizePositiveNumber(formData.get("quantity"));
 

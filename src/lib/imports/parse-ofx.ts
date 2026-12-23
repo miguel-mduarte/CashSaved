@@ -1,5 +1,6 @@
 import {
   parseDecimalAmount,
+  StatementAmountError,
   parseOfxDate,
   toImportedTransaction,
 } from "@/lib/imports/normalize";
@@ -23,11 +24,11 @@ function readTag(body: string, tag: string): string | null {
 }
 
 // Parser genérico de OFX (SGML/XML), compatível com a maioria dos bancos.
-export function parseOfx(content: string): ImportedTransaction[] {
+export function parseOfx(content: string, { strict = false } = {}): ImportedTransaction[] {
   const transactions: ImportedTransaction[] = [];
   const blocks = content.split(/<STMTTRN>/i).slice(1);
 
-  for (const block of blocks) {
+  for (const [index, block] of blocks.entries()) {
     const body = block.split(/<\/STMTTRN>/i)[0];
     const amountRaw = readTag(body, "TRNAMT");
     const dateRaw = readTag(body, "DTPOSTED");
@@ -36,10 +37,18 @@ export function parseOfx(content: string): ImportedTransaction[] {
 
     const description = name || memo || "Importado";
 
+    let signedAmount;
+    try {
+      signedAmount = parseDecimalAmount(amountRaw ?? "", index + 1);
+    } catch (error) {
+      if (strict || !(error instanceof StatementAmountError)) throw error;
+      continue;
+    }
+
     const transaction = toImportedTransaction({
       date: dateRaw ? parseOfxDate(dateRaw) : null,
       description,
-      signedAmount: amountRaw ? parseDecimalAmount(amountRaw) : null,
+      signedAmount,
       externalId: readTag(body, "FITID"),
     });
 

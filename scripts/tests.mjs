@@ -6,12 +6,12 @@ import { checkSuite } from "./policy.mjs";
 
 // O mínimo de cada conjunto deve acompanhar as regressões permanentes.
 const minimum = new Map([
-  ["financeiro.test.mjs", 6],
+  ["financeiro.test.mjs", 8],
   ["grafico.test.mjs", 1],
-  ["previsao.test.mjs", 7],
+  ["previsao.test.mjs", 11],
   ["politica.test.mjs", 6],
-  ["banco.test.mjs", 4],
-  ["importacao.test.mjs", 4],
+  ["banco.test.mjs", 5],
+  ["importacao.test.mjs", 6],
 ]);
 const counts = new Map();
 const files = globSync("tests/**/*.test.mjs");

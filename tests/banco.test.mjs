@@ -351,6 +351,18 @@ async function atomicImport(db) {
   await assert.rejects(rpc([{ ...replace, replace_version: "2000-01-01" }]), {
     code: "P0001",
   });
+  for (const amount of [0, -1, 0.001, 1.005, 10000000000]) {
+    await assert.rejects(rpc([replace, { ...item, amount }]), {
+      code: "22003",
+    });
+    await assert.rejects(
+      db.query(
+        "insert into transactions(user_id,title,amount,type,transaction_date) values ($1,'D3',$2,'expense','2028-01-01')",
+        [ana, amount],
+      ),
+      { code: "23514" },
+    );
+  }
   // Erro de FK na segunda linha após remoção deve desfazer o lote inteiro.
   await assert.rejects(rpc([replace, { ...item, category_id: bia }]), {
     code: "23503",
@@ -377,3 +389,25 @@ async function atomicImport(db) {
   await db.exec("reset role; set role anon");
   await assert.rejects(rpc([item]), denied);
 }
+
+test("D3 • migração conserva transação legada e bloqueia nova fração de centavo", async (t) => {
+  const db = await database(t);
+  await db.exec(read("migrations/" + baseline));
+  await db.exec("insert into profiles(id) select id from auth.users");
+  await db.query(insert.replace("10.25", "0"), [ana]);
+  await db.exec(read("migrations/20261223_01_ownership.sql"));
+  await db.exec(read("migrations/20261223_02_atomic_import.sql"));
+  await db.exec(read("migrations/20261223_03_money.sql"));
+  assert.deepEqual(
+    (await db.query("select amount::text from transactions")).rows,
+    [{ amount: "0.00" }],
+  );
+  await db.exec("update transactions set amount=9999999999.99");
+  await assert.rejects(
+    db.exec("update transactions set amount=9999999999.9900001"),
+    { code: "23514" },
+  );
+  await db.exec(
+    "alter table transactions validate constraint transactions_amount_money",
+  );
+});
