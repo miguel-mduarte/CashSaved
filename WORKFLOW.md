@@ -119,6 +119,8 @@ Work only on the responsibility of the current issue.
 
 ## 4. Check changes
 
+Follow [AGENTS.md](AGENTS.md) and the [test cycle](docs/agentes/testes.md). Stage only the task files, run `npm run check` before pushing and record results in the PR. Replace example paths with real paths. Review the [optional local hook](docs/agentes/qualidade.md) before enabling it.
+
 ```bash
 git status
 ```
@@ -128,7 +130,8 @@ git status
 ## 5. Stage changes
 
 ```bash
-git add .
+git add -- path/to/changed-file
+git diff --cached --check
 ```
 
 ---
@@ -342,7 +345,8 @@ git checkout -b feature/google-auth
 ## 5. Commit
 
 ```bash
-git add .
+git add -- path/to/changed-file
+git diff --cached --check
 git commit -m "feat: configure Google authentication"
 ```
 
@@ -452,7 +456,7 @@ src/components/ui
 ## Feature-specific components
 
 ```text
-src/features
+src/components/<feature>
 ```
 
 ---

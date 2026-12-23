@@ -46,3 +46,18 @@ next-env.d.ts
 
 # worker do pdfjs copiado pelo postinstall (scripts/copy-pdf-worker.mjs)
 /public/pdf.worker.min.mjs
+
+# Provas, extratos e preferências locais
+*.ofx
+*.qif
+*.qfx
+*.csv
+*.xlsx
+*.pdf
+*.key
+*.p12
+*.dump
+*.bak
+CLAUDE.local.md
+.claude/settings.local.json
+.codex/

@@ -1,0 +1,27 @@
+name: Qualidade do Ponk
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [develop, main]
+  merge_group:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Controles, ESLint, tipos, testes, build e rotas
+        env:
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && github.event.before) || '' }}
+        run: npm run check

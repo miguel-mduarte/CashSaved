@@ -1,4 +1,14 @@
-# AGENTS.md — CashSaved
+# AGENTS.md — Ponk (CashSaved)
+
+## Como trabalhar neste repositório
+
+Ponk é o produto. CashSaved permanece nos identificadores técnicos. As seções de status abaixo registram o histórico. Confira o código e os testes antes de concluir que uma funcionalidade está ausente. Pedidos de análise ou revisão são somente leitura.
+
+1. Leia [fluxo](WORKFLOW.md), [execução](docs/agentes/execucao.md) e [testes](docs/agentes/testes.md). Confira branch, SHA, status e diffs locais e preparados. Parta de develop em branch curta e cópia isolada. Preserve alterações alheias.
+2. Defina resultados, limites e um caso negativo. Para regras financeiras, consulte [produto](docs/agentes/produto.md). Para código, [engenharia](docs/agentes/engenharia.md). Para telas, [interface](docs/agentes/interface.md). Para dados, autenticação, importação e integrações, [segurança](docs/agentes/seguranca.md) e [dados](docs/agentes/dados.md). Aplique [privacidade](docs/agentes/privacidade.md) ao alterar coleta, conteúdo ou exportação.
+3. Siga TDD. Demonstre a falha pertinente antes de alterar o comportamento, faça a menor mudança e refatore com testes passando. Ao preservar um comportamento, caracterize-o primeiro. Use somente exemplos sintéticos.
+4. Execute `npm run check` e confira a [qualidade](docs/agentes/qualidade.md). Registre evidências e pendências no [modelo de tarefa](docs/agentes/tarefa.md). Não reduza verificações para obter aprovação. Mantenha estas instruções comuns no AGENTS.md.
+5. Implementar não autoriza integrar, publicar, contratar serviços, usar dados financeiros reais ou executar SQL remoto. Push e PR conforme o escopo autorizado. Nunca use push forçado, descarte mudanças de terceiros ou mova a sessão de outra pessoa.
 
 Guia de contexto para agentes de IA trabalhando neste repositório.
 
@@ -181,6 +191,8 @@ Evitar features enterprise prematuras.
 ---
 
 ## Status Atual
+
+A validação compartilhada inclui políticas do repositório, lint, TypeScript, testes financeiros, build com destino fictício e verificação HTTP sem sessão. A autorização no banco exige validação em ambiente isolado.
 
 **Infraestrutura concluída:** Next.js, shadcn/ui, Supabase, Google OAuth, middleware de proteção, persistência de sessão, deploy Vercel, workflow Git, organização de sprints.
 

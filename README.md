@@ -1,3 +1,9 @@
+# Ponk · CashSaved
+
+Integração em develop e produção em main. Consulte [AGENTS.md](AGENTS.md), [fluxo de trabalho](WORKFLOW.md) e [qualidade](docs/agentes/qualidade.md). Use Node 22.18 ou superior na linha 22, Git e npm. Execute `npm ci`, depois `npm run check`. Para repetir só as regras e os testes financeiros, use `npm test`. O build de validação utiliza dados de conexão fictícios e não deve ser publicado.
+
+## Referência do framework
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
@@ -16,7 +22,7 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+You can start editing the page by modifying `src/app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 

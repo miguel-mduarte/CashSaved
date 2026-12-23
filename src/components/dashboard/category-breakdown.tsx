@@ -1,5 +1,6 @@
 "use client";
 
+import { categorySegments } from "@/components/dashboard/category-segments";
 import { useState } from "react";
 import { BarChart2, PieChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -97,7 +98,7 @@ function BarsView({ items }: { items: CategoryBreakdownItem[] }) {
 function DonutView({ items }: { items: CategoryBreakdownItem[] }) {
   const total = items.reduce((sum, item) => sum + item.amount, 0);
 
-  let cumulativeOffset = 0;
+  const segments = categorySegments(items, CIRCUMFERENCE, SEGMENT_GAP);
 
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
@@ -117,13 +118,8 @@ function DonutView({ items }: { items: CategoryBreakdownItem[] }) {
             stroke="var(--muted)"
             strokeWidth={STROKE_WIDTH}
           />
-          {items.map((item) => {
-            const segmentLength =
-              (item.percentage / 100) * CIRCUMFERENCE - SEGMENT_GAP;
-            const dashArray = `${Math.max(segmentLength, 0)} ${CIRCUMFERENCE}`;
-            const dashOffset = -cumulativeOffset;
-            cumulativeOffset += segmentLength + SEGMENT_GAP;
-
+          {items.map((item, index) => {
+            const { length, offset } = segments[index];
             return (
               <circle
                 key={item.id}
@@ -133,8 +129,8 @@ function DonutView({ items }: { items: CategoryBreakdownItem[] }) {
                 fill="none"
                 stroke={item.color}
                 strokeWidth={STROKE_WIDTH}
-                strokeDasharray={dashArray}
-                strokeDashoffset={dashOffset}
+                strokeDasharray={`${length} ${CIRCUMFERENCE}`}
+                strokeDashoffset={offset}
                 strokeLinecap="butt"
               />
             );
