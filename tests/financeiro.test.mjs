@@ -101,3 +101,37 @@ test("posição considera custos e venda parcial sem misturar dividendos", () =>
     [1, 11, 3, 11, 3],
   );
 });
+
+import { parseMoney, positiveMoney } from "@/lib/money";
+test("D3 • escala, limites e sinal por campo", () => {
+  for (const raw of [
+    0,
+    -1,
+    "0,001",
+    "1.005",
+    "2,675",
+    NaN,
+    "1e2",
+    Infinity,
+    true,
+    "10000000000",
+    "9999999999.9900001",
+  ])
+    assert.equal(positiveMoney(raw), null);
+  assert.equal(positiveMoney("9999999999,99"), 9999999999.99);
+  assert.equal(positiveMoney("0.0100"), 0.01);
+  assert.equal(parseMoney("-1.05", { allowNegative: true }), -1.05);
+  assert.equal(parseMoney("-1.05"), null);
+  assert.equal(parseMoney(0), 0);
+});
+test("D3 • painel concilia saldo e categoria em centavos", () => {
+  const metrics = calculateFinancialMetrics({
+    transactions: [0.3, 0.1, 0.2].map((amount, i) => ({
+      type: i ? "expense" : "income",
+      amount,
+    })),
+    categories: [],
+  });
+  assert.equal(metrics.monthlyBalance, 0);
+  assert.equal(metrics.categoryBreakdown[0].amount, 0.3);
+});

@@ -11,7 +11,7 @@ import type { ImportedTransaction } from "@/types/import";
 export function parseNubankCsv(content: string): ImportedTransaction[] {
   const transactions: ImportedTransaction[] = [];
 
-  for (const line of splitLines(content)) {
+  for (const [index, line] of splitLines(content).entries()) {
     if (line.trim() === "") {
       continue;
     }
@@ -31,7 +31,7 @@ export function parseNubankCsv(content: string): ImportedTransaction[] {
     const transaction = toImportedTransaction({
       date: parseBrazilianDate(data),
       description: descricao,
-      signedAmount: parseDecimalAmount(valor),
+      signedAmount: parseDecimalAmount(valor, index + 1),
       externalId: identificador,
     });
 

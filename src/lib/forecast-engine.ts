@@ -1,3 +1,4 @@
+import { sumMoney, cents } from "@/lib/money";
 import { formatMonth } from "@/lib/formatters";
 import type {
   ForecastInput,
@@ -42,7 +43,10 @@ function daysInMonth(date: Date) {
 }
 
 function occurrenceDate(entry: PlannedExpense, monthStart: Date) {
-  const day = Math.min(dayOfMonth(entry.expected_date), daysInMonth(monthStart));
+  const day = Math.min(
+    dayOfMonth(entry.expected_date),
+    daysInMonth(monthStart)
+  );
 
   return toDateValue(
     new Date(monthStart.getFullYear(), monthStart.getMonth(), day)
@@ -131,6 +135,28 @@ function plannedItemForMonth({
 }
 
 // Faixas de comprometimento da renda (Fase 4) + guarda de saldo acumulado negativo.
+export function moneyRisk(
+  income: number,
+  expenses: number,
+  cumulativeBalance: number
+): ForecastRisk {
+  if (cumulativeBalance < 0) return "critical";
+  if (income <= 0) return "healthy";
+  const spent = BigInt(cents(expenses)) * BigInt(100);
+  const earned = BigInt(cents(income));
+  return classifyRisk((limit) => {
+    const threshold = earned * BigInt(limit);
+    return spent === threshold ? 0 : spent > threshold ? 1 : -1;
+  });
+}
+
+function classifyRisk(compare: (percent: number) => number): ForecastRisk {
+  if (compare(110) > 0) return "critical";
+  if (compare(95) >= 0) return "risk";
+  if (compare(80) >= 0) return "attention";
+  return "healthy";
+}
+
 export function riskFor({
   commitment,
   cumulativeBalance,
@@ -142,22 +168,9 @@ export function riskFor({
     return "critical";
   }
 
-  if (commitment !== null) {
-    // Faixa tolerante: só alerta quando o aperto é real.
-    if (commitment > 1.1) {
-      return "critical";
-    }
-
-    if (commitment >= 0.95) {
-      return "risk";
-    }
-
-    if (commitment >= 0.8) {
-      return "attention";
-    }
-  }
-
-  return "healthy";
+  return commitment === null
+    ? "healthy"
+    : classifyRisk((limit) => commitment - limit / 100);
 }
 
 export function getForecastRange(months = 12, now = new Date()) {
@@ -203,21 +216,29 @@ export function buildForecast({
         })
       )
       .filter((item): item is ForecastPlannedItem => Boolean(item));
-    const transactionIncome = monthTransactions
-      .filter((transaction) => transaction.type === "income")
-      .reduce((total, transaction) => total + amount(transaction.amount), 0);
-    const transactionExpenses = monthTransactions
-      .filter((transaction) => transaction.type === "expense")
-      .reduce((total, transaction) => total + amount(transaction.amount), 0);
-    const plannedIncome = plannedItems
-      .filter((item) => item.type === "income")
-      .reduce((total, item) => total + item.amount, 0);
-    const plannedExpensesTotal = plannedItems
-      .filter((item) => item.type === "expense")
-      .reduce((total, item) => total + item.amount, 0);
-    const income = transactionIncome + plannedIncome;
-    const expenses = transactionExpenses + plannedExpensesTotal;
-    const projectedBalance = income - expenses;
+    const transactionIncome = sumMoney(
+      monthTransactions
+        .filter((transaction) => transaction.type === "income")
+        .map((transaction) => transaction.amount)
+    );
+    const transactionExpenses = sumMoney(
+      monthTransactions
+        .filter((transaction) => transaction.type === "expense")
+        .map((transaction) => transaction.amount)
+    );
+    const plannedIncome = sumMoney(
+      plannedItems
+        .filter((item) => item.type === "income")
+        .map((item) => item.amount)
+    );
+    const plannedExpensesTotal = sumMoney(
+      plannedItems
+        .filter((item) => item.type === "expense")
+        .map((item) => item.amount)
+    );
+    const income = sumMoney([transactionIncome, plannedIncome]);
+    const expenses = sumMoney([transactionExpenses, plannedExpensesTotal]);
+    const projectedBalance = sumMoney([income, -expenses]);
     const commitment = income > 0 ? expenses / income : null;
 
     plannedItems.sort((first, second) =>
@@ -246,14 +267,14 @@ export function buildForecast({
 
   return base.map((month) => {
     const monthStartingBalance = running;
-    const cumulativeBalance = running + month.projectedBalance;
+    const cumulativeBalance = sumMoney([running, month.projectedBalance]);
     running = cumulativeBalance;
 
     return {
       ...month,
       startingBalance: monthStartingBalance,
       cumulativeBalance,
-      risk: riskFor({ commitment: month.commitment, cumulativeBalance }),
+      risk: moneyRisk(month.income, month.expenses, cumulativeBalance),
     };
   });
 }

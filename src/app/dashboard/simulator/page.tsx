@@ -1,3 +1,4 @@
+import { sumMoney } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { InstallmentSimulator } from "@/components/forecast/installment-simulator";
 import { buildForecast, getForecastRange } from "@/lib/forecast-engine";
@@ -53,10 +54,7 @@ export default async function SimulatorRoute() {
   const plannedExpenses = (plannedExpensesResult.data ?? []) as PlannedExpense[];
   const plannedExpenseOverrides = (overridesResult.data ??
     []) as PlannedExpenseOverride[];
-  const startingBalance = (accountsResult.data ?? []).reduce(
-    (total, account) => total + Number(account.initial_balance),
-    0
-  );
+  const startingBalance = sumMoney((accountsResult.data ?? []).map(account => account.initial_balance));
   const months = buildForecast({
     transactions,
     plannedExpenses,

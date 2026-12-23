@@ -1,51 +1,34 @@
+import { parseMoney } from "@/lib/money";
 import type { ImportedTransaction } from "@/types/import";
 
-// "5.000,00" | "-33,52" | "1.234,56" -> número (vírgula decimal, ponto milhar)
-export function parseBrazilianAmount(raw: string): number | null {
-  const cleaned = raw
-    .trim()
-    .replace(/\s/g, "")
-    .replace(/\./g, "")
-    .replace(",", ".");
-
-  if (cleaned === "" || cleaned === "-") {
-    return null;
+export class StatementAmountError extends Error {
+  constructor(readonly position?: number) {
+    super("Valor inválido");
   }
-
-  const value = Number(cleaned);
-
-  return Number.isFinite(value) ? value : null;
 }
 
-// "-89.90" | "1500.00" -> número (ponto decimal)
-export function parseDecimalAmount(raw: string): number | null {
-  const cleaned = raw.trim().replace(/\s/g, "");
-
-  if (cleaned === "" || cleaned === "-") {
-    return null;
-  }
-
-  const value = Number(cleaned);
-
-  return Number.isFinite(value) ? value : null;
+function statementAmount(text: string, position?: number) {
+  const amount = parseMoney(text, { allowNegative: true });
+  if (amount === null) throw new StatementAmountError(position);
+  return amount;
 }
 
-// "−R$ 13,00" | "+R$ 4.000,00" | "R$ 1.000,00" -> número assinado (vírgula decimal)
-// Aceita o prefixo "R$", sinal "+"/"-" e variantes Unicode de menos: "−" (U+2212),
-// en dash "–" (U+2013) e em dash "—" (U+2014).
-export function parseBrazilianCurrency(raw: string): number | null {
-  const trimmed = raw.trim();
-  const isNegative = /^[-−–—]/.test(trimmed);
-  const digits = trimmed.replace(/[^\d.,]/g, "");
-  const value = parseBrazilianAmount(digits);
-
-  if (value === null) {
-    return null;
+export function parseBrazilianAmount(raw: string, position?: number) {
+  const text = raw.trim();
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/.test(text)) {
+    throw new StatementAmountError(position);
   }
+  return statementAmount(text.replace(/\./g, ""), position);
+}
 
-  const magnitude = Math.abs(value);
+export function parseDecimalAmount(raw: string, position?: number) {
+  if (raw.includes(",")) throw new StatementAmountError(position);
+  return statementAmount(raw.trim(), position);
+}
 
-  return isNegative ? -magnitude : magnitude;
+export function parseBrazilianCurrency(raw: string, position?: number) {
+  const text = raw.trim().replace(/[−–—]/g, "-").replace(/R\$/i, "").replace(/\s/g, "");
+  return parseBrazilianAmount(text, position);
 }
 
 // "dd/mm/yyyy" -> "yyyy-mm-dd"
@@ -103,7 +86,7 @@ export function toImportedTransaction({
     return null;
   }
 
-  const amount = Math.abs(Number(signedAmount.toFixed(2)));
+  const amount = Math.abs(statementAmount(String(signedAmount)));
 
   // Ignora lançamentos de valor zero (linhas de saldo, estornos neutros, etc.).
   if (amount === 0) {

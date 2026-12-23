@@ -26,7 +26,7 @@ export function parsePicpayCsv(content: string): ImportedTransaction[] {
   const headerLine = lines.find((line) => line.trim() !== "") ?? "";
   const delimiter = detectDelimiter(headerLine);
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     if (line.trim() === "") {
       continue;
     }
@@ -50,7 +50,7 @@ export function parsePicpayCsv(content: string): ImportedTransaction[] {
       // Aceita data ISO (yyyy-mm-dd) ou brasileira (dd/mm/yyyy).
       date: parseIsoDate(data) ?? parseBrazilianDate(data),
       description,
-      signedAmount: parseBrazilianCurrency(valor),
+      signedAmount: parseBrazilianCurrency(valor, index + 1),
     });
 
     if (transaction) {

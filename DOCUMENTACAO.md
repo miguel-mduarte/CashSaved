@@ -277,4 +277,4 @@ scripts/copy-pdf-worker.mjs   # postinstall do worker pdfjs
 
 **Concluído:** autenticação, dashboard, transações, categorias tipadas, contas/cartões, importação (OFX/CSV/PDF) com categorização automática, previsão financeira (saldo acumulado + comprometimento + timeline + insights), investimentos, menu do usuário (perfil/tema/ajuda).
 
-O simulador e a sugestão do melhor mês já existem. Configurações continua parcial. Consulte o [backlog](docs/backlog.md) para prioridades e [engenharia](docs/agentes/engenharia.md) para dependências. Os documentos de visão são propostas históricas.
+O simulador distribui centavos pelas últimas parcelas e só recomenda prazos inteiros dentro da previsão. Veja a [política monetária](docs/adr/003-precisao-monetaria.md). Configurações continua parcial. Consulte o [backlog](docs/backlog.md) para prioridades e [engenharia](docs/agentes/engenharia.md) para dependências. Os documentos de visão são propostas históricas.

@@ -1,4 +1,5 @@
 "use server";
+import { positiveMoney as normalizeAmount } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -13,20 +14,6 @@ function isTransactionType(value: FormDataEntryValue | null): value is Transacti
     typeof value === "string" &&
     transactionTypes.includes(value as TransactionType)
   );
-}
-
-function normalizeAmount(value: FormDataEntryValue | null) {
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const amount = Number(value.replace(",", "."));
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return null;
-  }
-
-  return Number(amount.toFixed(2));
 }
 
 function normalizeText(value: FormDataEntryValue | null) {

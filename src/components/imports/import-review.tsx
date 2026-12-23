@@ -1,4 +1,5 @@
 "use client";
+import { sumMoney } from "@/lib/money";
 
 import { useRef, useTransition, useState } from "react";
 import { Building2, Plus, RotateCcw, Sparkles, Trash2, UploadCloud } from "lucide-react";
@@ -166,12 +167,12 @@ export function ImportReview({
     runImport(resolutions);
   }
 
-  const incomeTotal = rows
+  const incomeTotal = sumMoney(rows
     .filter((row) => row.type === "income")
-    .reduce((total, row) => total + row.amount, 0);
-  const expenseTotal = rows
+    .map(row => row.amount));
+  const expenseTotal = sumMoney(rows
     .filter((row) => row.type === "expense")
-    .reduce((total, row) => total + row.amount, 0);
+    .map(row => row.amount));
   const categorizedCount = rows.filter((row) => row.category_id).length;
 
   const existingByType = new Set(

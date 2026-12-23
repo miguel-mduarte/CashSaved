@@ -34,6 +34,8 @@ Propor operação transacional no banco sob o papel do usuário, com verificaç�
 
 ### D3 e D4 · Dinheiro, datas e contratos
 
+A evidência de D3 abaixo descreve a base anterior. A [decisão 003](adr/003-precisao-monetaria.md) registra a correção local e os limites de implantação.
+
 - Com base zerada por 12 meses, R$ 0,03 em seis parcelas gera cinco de R$ 0,01 e uma de menos R$ 0,02 em simulateInstallment. affectedMonths omite o valor negativo. É um defeito reproduzido no motor. Aprovar rejeição de prazos inviáveis ou distribuição por quociente e resto em centavos. Testar conservação, não negatividade e meses fora da janela.
 - O schema aceitou transação zero localmente. O servidor testa positividade antes de toFixed(2). Exemplo de valor subcentavo que arredonda para zero é 0,001. Revisar limites e escala antes e depois da normalização. Mapear legados antes de exigir positividade no banco. Separar centavos de BRL e precisão de oito casas de investimentos. Comparar totais em paralelo antes de trocar representação.
 - Em imports.ts e transactions.ts a data 2027-02-29 passa pelo teste de validade do Date, que normaliza para março. O banco pode rejeitar o lote. Investimentos verifica formato. Usar contrato de data civil com ida e volta, ano bissexto, fuso de referência e limites inclusivos. Não converter silenciosamente dados históricos.

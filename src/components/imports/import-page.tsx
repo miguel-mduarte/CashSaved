@@ -1,4 +1,5 @@
 "use client";
+import { sumMoney } from "@/lib/money";
 
 import { useMemo, useState, useTransition } from "react";
 import { AlertCircle } from "lucide-react";
@@ -237,10 +238,7 @@ export function ImportPage({
   }
 
   if (rows) {
-    const netBalance = rows.reduce(
-      (sum, r) => sum + (r.type === "income" ? r.amount : -r.amount),
-      0
-    );
+    const netBalance = sumMoney(rows.map(r => r.type === "income" ? r.amount : -r.amount));
 
     return (
       <ImportReview

@@ -74,3 +74,20 @@ test("CSV com 5000 pagamentos conserva quantidade, IDs e centavos", () => {
     -625000,
   );
 });
+
+test("D3 • um movimento fora da escala ou do limite bloqueia o extrato inteiro", () => {
+  for (const raw of ["1.005", "-0.001", "10000000000", "9999999999.9900001"]) {
+    const result = parseStatement(
+      "sintetico.csv",
+      header + "\n29/02/2028,10,001,A\n29/02/2028," + raw + ",002,B",
+    );
+    assert.equal(result.ok, false);
+    assert.match(result.error, /valor.*linha 3/i);
+  }
+});
+test("D3 • OFX misto bloqueia confirmação parcial", () => {
+  const content = ["10.00", "erro"]
+    .map((x) => "<STMTTRN><DTPOSTED>20280101<TRNAMT>" + x + "</STMTTRN>")
+    .join("");
+  assert.equal(parseStatement("teste.ofx", content).ok, false);
+});

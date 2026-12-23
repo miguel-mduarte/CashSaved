@@ -1,4 +1,5 @@
 "use client"
+import { maxMoney } from "@/lib/money"
 
 import * as React from "react"
 
@@ -116,6 +117,7 @@ export function CurrencyInput({
         inputMode="numeric"
         autoComplete="off"
         disabled={disabled}
+        aria-invalid={Math.abs(signed) > maxMoney}
         value={display}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
@@ -124,6 +126,9 @@ export function CurrencyInput({
         className={cn("pl-9 text-right tabular-nums", className)}
         {...aria}
       />
+      {Math.abs(signed) > maxMoney && (
+        <span role="alert" className="text-sm text-destructive">Valor máximo de R$ 9.999.999.999,99.</span>
+      )}
     </div>
   )
 }

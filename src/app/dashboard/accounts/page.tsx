@@ -1,3 +1,4 @@
+import { sumMoney } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { CreditCard as CreditCardIcon, Plus } from "lucide-react";
 import { AccountForm } from "@/components/accounts/account-form";
@@ -38,24 +39,15 @@ function buildSummary(
   accounts: Account[],
   cards: CreditCard[]
 ): AccountsSummaryData {
-  const totalBalance = accounts.reduce(
-    (total, account) => total + Number(account.initial_balance),
-    0
-  );
-  const totalLimit = cards.reduce(
-    (total, card) => total + Number(card.credit_limit),
-    0
-  );
-  const usedLimit = cards.reduce(
-    (total, card) => total + Number(card.used_amount),
-    0
-  );
+  const totalBalance = sumMoney(accounts.map(account => account.initial_balance));
+  const totalLimit = sumMoney(cards.map(card => card.credit_limit));
+  const usedLimit = sumMoney(cards.map(card => card.used_amount));
 
   return {
     totalBalance,
     totalLimit,
     usedLimit,
-    availableLimit: totalLimit - usedLimit,
+    availableLimit: sumMoney([totalLimit, -usedLimit]),
   };
 }
 

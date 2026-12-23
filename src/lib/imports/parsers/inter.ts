@@ -13,7 +13,7 @@ export function parseInterCsv(content: string): ImportedTransaction[] {
   const transactions: ImportedTransaction[] = [];
   let started = false;
 
-  for (const line of splitLines(content)) {
+  for (const [index, line] of splitLines(content).entries()) {
     if (!started) {
       const normalized = line
         .toLowerCase()
@@ -43,7 +43,7 @@ export function parseInterCsv(content: string): ImportedTransaction[] {
     const transaction = toImportedTransaction({
       date: parseBrazilianDate(data),
       description,
-      signedAmount: parseBrazilianAmount(valor),
+      signedAmount: parseBrazilianAmount(valor, index + 1),
     });
 
     if (transaction) {

@@ -1,3 +1,4 @@
+import { sumMoney } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { ForecastPage } from "@/components/forecast/forecast-page";
 import { buildForecast, getForecastRange } from "@/lib/forecast-engine";
@@ -78,10 +79,7 @@ export default async function ForecastRoute({
   const plannedExpenseOverrides = (overridesResult.data ??
     []) as PlannedExpenseOverride[];
   // Saldo atual das contas é o ponto de partida da projeção acumulada.
-  const startingBalance = (accountsResult.data ?? []).reduce(
-    (total, account) => total + Number(account.initial_balance),
-    0
-  );
+  const startingBalance = sumMoney((accountsResult.data ?? []).map(account => account.initial_balance));
   const months = buildForecast({
     transactions,
     plannedExpenses,
