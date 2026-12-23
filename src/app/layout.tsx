@@ -3,7 +3,10 @@ import "./globals.css";
 import { Figtree } from "next/font/google";
 import { Toaster } from "sonner";
 import { cn } from "@/lib/utils";
-import { ThemeScript } from "@/components/theme/theme-script";
+import Script from "next/script";
+
+// Executado antes da hidratação para respeitar o tema salvo.
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t?t==='dark':true;document.documentElement.classList.toggle('dark',d);}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -38,7 +41,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <ThemeScript />
+        <Script id="cs-theme-init" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
         {children}
         <Toaster richColors position="bottom-right" />
       </body>

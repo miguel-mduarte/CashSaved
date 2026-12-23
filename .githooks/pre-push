@@ -1,0 +1,20 @@
+#!/bin/sh
+# Opt-in para clones locais. Nunca validar um commit diferente do enviado.
+set -eu
+head=$(git rev-parse HEAD)
+check=no
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  [ "$local_ref" != "(delete)" ] || continue
+  if [ "$local_sha" != "$head" ]; then
+    echo 'O envio aponta para outro commit. Valide a branch na cópia correspondente.' >&2
+    exit 1
+  fi
+  check=yes
+done
+[ "$check" = yes ] || exit 0
+if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+  echo 'Há mudanças locais. Valide o commit em uma cópia limpa antes de enviar.' >&2
+  exit 1
+fi
+npm run check

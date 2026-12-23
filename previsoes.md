@@ -1,3 +1,5 @@
+> Planejamento histórico. Veja [estado implementado](DOCUMENTACAO.md) e [prioridades atuais](docs/backlog.md).
+
 # Guia de Implementação — Sistema de Previsões Financeiras (CashSaved)
 
 ## Objetivo

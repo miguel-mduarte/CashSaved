@@ -12,7 +12,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 
 export function LoginForm({
@@ -43,9 +42,9 @@ export function LoginForm({
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <CashSavedIcon className="size-7" />
           </div>
-          <CardTitle className="text-2xl">
+          <h1 className="font-heading text-2xl font-medium">
             Bem-vindo ao Ponk
-          </CardTitle>
+          </h1>
 
           <CardDescription>
             Inteligência financeira em um só lugar.

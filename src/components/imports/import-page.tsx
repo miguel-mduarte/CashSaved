@@ -193,19 +193,6 @@ export function ImportPage({
     );
   }
 
-  function smartCategorize() {
-    setRows((current) =>
-      current
-        ? current.map((row) => ({
-            ...row,
-            category_id:
-              row.category_id ??
-              suggestCategoryId(row.description, row.type, categories, learning),
-          }))
-        : current
-    );
-  }
-
   function removeRow(key: string) {
     setRows((current) =>
       current ? current.filter((row) => row.key !== key) : current

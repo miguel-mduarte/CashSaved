@@ -1,0 +1,40 @@
+name: Qualidade do Ponk
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [develop, main]
+  merge_group:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+      - run: npm ci
+      - name: Controles, ESLint, tipos, testes, build e rotas
+        env:
+          TZ: UTC
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && github.event.before) || '' }}
+        run: npm run check
+      - name: Calendário e extratos no fuso de São Paulo
+        env:
+          TZ: America/Sao_Paulo
+        run: node --import tsx --test tests/financeiro.test.mjs tests/previsao.test.mjs tests/importacao.test.mjs
+      - name: Dependências com alertas altos ou críticos
+        run: npm run audit:deps
+      - name: Login e acessibilidade no build validado
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          NEXT_PUBLIC_SUPABASE_URL: https://ponk.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_exemplo
+        run: node scripts/smoke.mjs --browser
