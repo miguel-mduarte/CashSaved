@@ -11,6 +11,7 @@ import type { Category } from "@/types/category";
 
 type ImportRoutePageProps = {
   searchParams?: Promise<{
+    attempt?: string;
     status?: string;
     count?: string;
     skipped?: string;
@@ -40,14 +41,14 @@ export default async function ImportRoutePage({
       supabase
         .from("accounts")
         .select(
-          "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
+          "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at",
         )
         .eq("user_id", user.id)
         .order("name"),
       supabase
         .from("credit_cards")
         .select(
-          "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at"
+          "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at",
         )
         .eq("user_id", user.id)
         .order("name"),
@@ -66,6 +67,16 @@ export default async function ImportRoutePage({
   const cards = (cardsResult.data ?? []) as CreditCard[];
   const history = (historyResult.data ?? []) as CategoryHistoryItem[];
 
+  const attempt = params?.attempt;
+  const receipt =
+    attempt && /^[0-9a-f-]{36}$/.test(attempt)
+      ? await supabase
+          .from("import_receipts")
+          .select("saved")
+          .eq("user_id", user.id)
+          .eq("request_id", attempt)
+          .maybeSingle()
+      : null;
   const importedCount = Number(params?.count);
   const skippedCount = Number(params?.skipped ?? 0);
   const success =
@@ -73,7 +84,8 @@ export default async function ImportRoutePage({
   const allDuplicates = params?.status === "duplicates";
 
   const statusMessages: Record<string, string> = {
-    stale: "A revisão expirou ou há decisões conflitantes. Confira os lançamentos e revise o extrato novamente.",
+    stale:
+      "A revisão expirou ou há decisões conflitantes. Confira os lançamentos e revise o extrato novamente.",
     invalid: "Revise os dados da importação e tente novamente.",
     error: "Não foi possível concluir a importação agora. Tente novamente.",
   };
@@ -89,10 +101,21 @@ export default async function ImportRoutePage({
           Importar extratos
         </h1>
         <p className="text-sm text-muted-foreground">
-          Envie um extrato em OFX, CSV ou PDF e cadastre suas transações automaticamente.
+          Envie um extrato em OFX, CSV ou PDF e cadastre suas transações
+          automaticamente.
         </p>
       </div>
 
+      {receipt && (
+        <StatusBanner
+          variant={receipt.data ? "success" : "muted"}
+          message={
+            receipt.data
+              ? `Confirmação encontrada. Lançamentos gravados: ${receipt.data.saved}.`
+              : "Confirmação ainda não localizada. Confira o histórico antes de reenviar."
+          }
+        />
+      )}
       {success ? (
         <StatusBanner variant="success">
           {importedCount === 1
@@ -101,8 +124,8 @@ export default async function ImportRoutePage({
           com sucesso.
           {skippedCount > 0
             ? skippedCount === 1
-              ? " 1 já existia e foi ignorada."
-              : ` ${skippedCount} já existiam e foram ignoradas.`
+              ? " 1 foi ignorada."
+              : ` ${skippedCount} foram ignoradas.`
             : ""}{" "}
           <Link href="/dashboard/transactions" className="underline">
             Ver transações
@@ -113,10 +136,7 @@ export default async function ImportRoutePage({
 
       {allDuplicates ? (
         <StatusBanner variant="success">
-          {skippedCount === 1
-            ? "A transação deste extrato já foi importada anteriormente."
-            : `Todas as ${skippedCount} transações deste extrato já foram importadas anteriormente.`}{" "}
-          Nenhuma duplicata foi adicionada.
+          Nenhum lançamento novo. Linhas ignoradas: {skippedCount}.
         </StatusBanner>
       ) : null}
 

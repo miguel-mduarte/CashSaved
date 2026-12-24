@@ -498,3 +498,103 @@ test("D4 • categoria, origem e mês do ajuste no banco", async (t) => {
   });
   await db.query(adjust, [plan, "2028-02-29"]);
 });
+
+test("D5 • identifica por destino e protege confirmação e revisão", async (t) => {
+  const db = await database(t);
+  await db.exec(read("schema.sql"));
+  await login(db, ana);
+  await db.exec(
+    "insert into profiles(id) values(auth.uid()); insert into accounts(user_id,name,type) values(auth.uid(),'A','cash'),(auth.uid(),'B','cash')",
+  );
+  const [a, b] = (await db.query("select id from accounts order by name")).rows;
+  const one = async (sql, args = []) => (await db.query(sql, args)).rows[0].n;
+  const old = (rows) =>
+    one("select import_transactions($1::jsonb) n", [JSON.stringify(rows)]);
+  const x = {
+    transaction_date: "2026-01-10",
+    type: "expense",
+    amount: 10,
+    title: "Loja",
+    external_id: "X",
+    account_id: a.id,
+  };
+  assert.equal(await old([x]), 1);
+  assert.equal(await old([{ ...x, account_id: b.id, amount: 27 }]), 1);
+  assert.equal(await one("select sum(amount)::text n from transactions"), "37");
+  await assert.rejects(old([{ ...x, amount: 50 }]), { code: "22023" });
+  const review = (rows) =>
+    one("select review_import($1::jsonb) n", [JSON.stringify(rows)]);
+  const save = (rows, id, rev) =>
+    one("select confirm_import($1::jsonb,$2,$3) n", [
+      JSON.stringify(rows),
+      id,
+      rev,
+    ]);
+  const coffee = { ...x, title: "Café", amount: 5, external_id: null };
+  const pair = [coffee, coffee];
+  const { revision } = await review(pair);
+  assert.equal(await save(pair, ana, revision), 2);
+  assert.equal(await save(pair, ana, revision), 2);
+  await assert.rejects(save([coffee], ana, revision), { code: "22023" });
+  await assert.rejects(save(pair, bia, revision), { code: "P0001" });
+  const three = [...pair, coffee];
+  const current = await review(three);
+  assert.equal(current.matches.length, 2);
+  const choices = [
+    { ...coffee, decision: "skip" },
+    { ...coffee, decision: "skip" },
+    { ...coffee, decision: "add" },
+  ];
+  assert.equal(await save(choices, bia, current.revision), 1);
+  assert.equal(await one("select sum(amount)::text n from transactions"), "52");
+  assert.equal(await one("select count(*)::int n from import_receipts"), 2);
+  const card = await one(
+    "insert into credit_cards(user_id,name,account_id) values(auth.uid(),'C',$1) returning id n",
+    [a.id],
+  );
+  const charge = { ...x, account_id: null, credit_card_id: card };
+  assert.equal(await old([charge]), 1);
+  await db.query(
+    "update transactions set account_id=$1 where account_id=$2 and external_id='X'",
+    [b.id, a.id],
+  );
+  assert.equal(await old([x]), 0);
+  await db.query("delete from credit_cards where id=$1", [card]);
+  assert.equal(
+    await one("select count(*)::int n from transactions where external_id='X'"),
+    3,
+  );
+  await assert.rejects(
+    old([
+      { ...x, external_id: "Y" },
+      { ...x, external_id: "Y", amount: 50 },
+    ]),
+    { code: "22023" },
+  );
+  const mixed = [coffee, { ...coffee, title: null, amount: 15 }];
+  const prior = await review(mixed);
+  const candidate = prior.matches[0];
+  const replacement = {
+    ...coffee,
+    decision: "replace",
+    replace_id: candidate.id,
+    replace_version: candidate.version,
+  };
+  await assert.rejects(save([replacement, mixed[1]], card, prior.revision), {
+    code: "23502",
+  });
+  assert.equal(await one("select count(*)::int n from import_receipts"), 2);
+  assert.equal((await review(mixed)).revision, prior.revision);
+  await db.exec(
+    "insert into transactions(user_id,title,type,amount,account_id,transaction_date) select auth.uid(),'Manual','expense',5,id,'2026-01-10' from accounts where name='A'",
+  );
+  await assert.rejects(save(choices, card, current.revision), {
+    code: "P0001",
+  });
+  await assert.rejects(db.exec("delete from import_receipts"), denied);
+  await login(db, bia);
+  assert.equal(await one("select count(*)::int n from import_receipts"), 0);
+  await db.exec("reset role; set role anon");
+  await assert.rejects(review([x]), denied);
+  await assert.rejects(save([x], ana, revision), denied);
+});

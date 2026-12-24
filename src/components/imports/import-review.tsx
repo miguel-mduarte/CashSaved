@@ -1,8 +1,16 @@
 "use client";
+import { fitsAction, TOO_LARGE } from "@/lib/imports/limits";
 import { sumMoney } from "@/lib/money";
 
 import { useRef, useTransition, useState } from "react";
-import { Building2, Plus, RotateCcw, Sparkles, Trash2, UploadCloud } from "lucide-react";
+import {
+  Building2,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
 import {
   analyzeImportConflicts,
   createImportedTransactions,
@@ -46,7 +54,11 @@ import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { Account, CreditCard } from "@/types/account";
 import { accountTypeLabels, accountTypes } from "@/types/account";
-import { categoryColors, categoryTypeLabels, type Category } from "@/types/category";
+import {
+  categoryColors,
+  categoryTypeLabels,
+  type Category,
+} from "@/types/category";
 
 export type ReviewRow = {
   key: string;
@@ -101,90 +113,116 @@ export function ImportReview({
     type: "income" | "expense";
   } | null>(null);
   const [newCategoryName, setNewCategoryName] = useState("");
-  const [newCategoryColor, setNewCategoryColor] = useState<string>(categoryColors[0].value);
+  const [newCategoryColor, setNewCategoryColor] = useState<string>(
+    categoryColors[0].value,
+  );
   const [newCategoryError, setNewCategoryError] = useState(false);
   const [isCreatingNewCategory, startCreatingNewCategory] = useTransition();
 
   const formRef = useRef<HTMLFormElement>(null);
+  const [uncertain, setUncertain] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [source, setSource] = useState(defaultSource);
   const [confirmed, setConfirmed] = useState(false);
-  const needsConfirmation = bankAccountMatch === "found" && source === defaultSource && !confirmed;
+  const needsConfirmation =
+    bankAccountMatch === "found" && source === defaultSource && !confirmed;
   const canImport = Boolean(source) && !needsConfirmation && rows.length > 0;
 
   const [isImporting, startImport] = useTransition();
   const [conflicts, setConflicts] = useState<ImportConflict[] | null>(null);
-  const [reviewMode, setReviewMode] = useState(false);
-  const [decisions, setDecisions] = useState<
-    Record<string, "skip" | "replace">
-  >({});
+  const [decisions, setDecisions] = useState<Record<string, string>>({});
+  const revision = useRef("");
+  const retry = useRef<FormData | null>(null);
 
-  function runImport(resolutions?: Record<string, "skip" | "replace">) {
-    const form = formRef.current;
-    if (!form || !canImport) return;
-
-    const data = new FormData(form);
-    if (!conflicts || !resolutions) return;
-    const replacements = conflicts
-      .filter(({ key }) => resolutions[key] === "replace")
-      .map(({ key, existing }) => ({ key, id: existing.id, version: existing.version }));
-    data.set("replacements", JSON.stringify(replacements));
-
-    setConflicts(null);
-    startImport(async () => {
+  async function send(data: FormData) {
+    if (!(await fitsAction(data))) {
+      setAnalysisError(TOO_LARGE);
+      return;
+    }
+    const url = new URL(location.href);
+    url.search = "";
+    url.searchParams.set("attempt", String(data.get("request")));
+    history.replaceState(null, "", url);
+    retry.current = data;
+    try {
       const failure = await createImportedTransactions(data);
       if (failure) setAnalysisError(failure.message);
+      retry.current = null;
+      setUncertain(false);
+    } catch (error) {
+      if (error instanceof Error && error.message === "NEXT_REDIRECT")
+        throw error;
+      setUncertain(true);
+      setAnalysisError(
+        "Conexão interrompida. Recarregue para consultar o recibo ou repita a mesma confirmação.",
+      );
+    }
+  }
+
+  function confirm(
+    data: FormData,
+    list: ImportConflict[],
+    decisions: Record<string, string>,
+  ) {
+    const byKey = new Map(list.map((c) => [c.key, c]));
+    const choices = rows.map(({ key }) => {
+      const conflict = byKey.get(key);
+      if (!conflict) return "auto";
+      const choice = decisions[key];
+      const selected = conflict.candidates.find((c) => c.id === choice);
+      return selected ? { id: selected.id, version: selected.version } : choice;
     });
+    data.set("choices", JSON.stringify(choices));
+    data.set("revision", revision.current);
+    data.set("request", crypto.randomUUID());
+    setConflicts(null);
+    return send(data);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canImport) return;
+    if (!canImport || isImporting) return;
     const data = new FormData(event.currentTarget);
-
     startImport(async () => {
       setAnalysisError("");
-      const result = await analyzeImportConflicts(data);
-
-      if (!result.ok) {
-        setAnalysisError(result.message ?? "A análise falhou. Confira os dados e tente novamente.");
+      if (retry.current) return send(retry.current);
+      if (!(await fitsAction(data))) {
+        setAnalysisError(TOO_LARGE);
         return;
       }
-      if (result.conflicts.length === 0) {
-        const failure = await createImportedTransactions(data);
-        if (failure) setAnalysisError(failure.message);
+      const result = await analyzeImportConflicts(data).catch(() => null);
+      if (!result?.ok) {
+        setAnalysisError(
+          result?.message ??
+            "A análise falhou. Confira os dados e tente novamente.",
+        );
         return;
       }
-
-      const initial: Record<string, "skip" | "replace"> = {};
-      for (const conflict of result.conflicts) {
-        initial[conflict.key] = "skip";
-      }
-      setDecisions(initial);
-      setReviewMode(false);
+      revision.current = result.revision;
+      if (!result.conflicts.length) return confirm(data, [], {});
+      setDecisions({});
       setConflicts(result.conflicts);
     });
   }
 
-  function resolveAll(action: "skip" | "replace") {
-    if (!conflicts) return;
-    const resolutions: Record<string, "skip" | "replace"> = {};
-    for (const conflict of conflicts) {
-      resolutions[conflict.key] = action;
-    }
-    runImport(resolutions);
+  function submitReview(choices: Record<string, string>) {
+    if (!formRef.current || !conflicts) return;
+    const data = new FormData(formRef.current);
+    startImport(async () => confirm(data, conflicts, choices));
   }
 
-  const incomeTotal = sumMoney(rows
-    .filter((row) => row.type === "income")
-    .map(row => row.amount));
-  const expenseTotal = sumMoney(rows
-    .filter((row) => row.type === "expense")
-    .map(row => row.amount));
+  const incomeTotal = sumMoney(
+    rows.filter((row) => row.type === "income").map((row) => row.amount),
+  );
+  const expenseTotal = sumMoney(
+    rows.filter((row) => row.type === "expense").map((row) => row.amount),
+  );
   const categorizedCount = rows.filter((row) => row.category_id).length;
 
   const existingByType = new Set(
-    categories.map((category) => `${category.type}:${normalizeText(category.name)}`)
+    categories.map(
+      (category) => `${category.type}:${normalizeText(category.name)}`,
+    ),
   );
   const suggestionMap = new Map<
     string,
@@ -209,7 +247,7 @@ export function ImportReview({
   }
 
   const categorySuggestions = [...suggestionMap.values()].sort(
-    (a, b) => b.count - a.count
+    (a, b) => b.count - a.count,
   );
 
   const payload = JSON.stringify(
@@ -221,7 +259,7 @@ export function ImportReview({
       type: row.type,
       category_id: row.category_id,
       external_id: row.external_id ?? null,
-    }))
+    })),
   );
 
   const txLabel = rows.length === 1 ? "transação" : "transações";
@@ -253,7 +291,7 @@ export function ImportReview({
       const result = await createCategoryFromSuggestion(
         name,
         createCategoryFor.type,
-        newCategoryColor
+        newCategoryColor,
       );
       if (!result.ok) {
         setNewCategoryError(true);
@@ -302,23 +340,34 @@ export function ImportReview({
                 <Building2 className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
                   Banco detectado:{" "}
-                  <span className="font-medium capitalize">{bankDisplayName}</span>
+                  <span className="font-medium capitalize">
+                    {bankDisplayName}
+                  </span>
                   . Confira a conta sugerida.
                   {source === defaultSource && (
                     <label className="flex items-center gap-2">
-                      <input type="checkbox" checked={confirmed} disabled={isImporting}
-                        onChange={e => setConfirmed(e.target.checked)} />
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        disabled={isImporting}
+                        onChange={(e) => setConfirmed(e.target.checked)}
+                      />
                       Confirmo a conta sugerida
                     </label>
                   )}
                 </span>
               </div>
-            ) : bankAccountMatch === "not-found" || (!accounts.length && !cards.length) ? (
+            ) : bankAccountMatch === "not-found" ||
+              (!accounts.length && !cards.length) ? (
               <div className="flex shrink-0 items-start justify-between gap-3 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
                 <div className="flex items-start gap-2">
                   <Building2 className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    {bankDisplayName && <span className="font-medium capitalize">{bankDisplayName}. </span>}
+                    {bankDisplayName && (
+                      <span className="font-medium capitalize">
+                        {bankDisplayName}.{" "}
+                      </span>
+                    )}
                     Selecione o destino ou crie uma conta.
                   </span>
                 </div>
@@ -342,7 +391,7 @@ export function ImportReview({
                 <TransactionSourceSelect
                   required
                   disabled={isImporting}
-                  onChange={value => {
+                  onChange={(value) => {
                     setSource(value);
                     setConfirmed(false);
                     setConflicts(null);
@@ -368,7 +417,9 @@ export function ImportReview({
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Categorizadas</div>
+                  <div className="text-xs text-muted-foreground">
+                    Categorizadas
+                  </div>
                   <div className="font-semibold">
                     {categorizedCount}/{rows.length}
                   </div>
@@ -384,7 +435,8 @@ export function ImportReview({
                   Sugestões de novas categorias
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Crie categorias para classificar transações reconhecidas automaticamente.
+                  Crie categorias para classificar transações reconhecidas
+                  automaticamente.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {categorySuggestions.map((suggestion) => (
@@ -394,12 +446,15 @@ export function ImportReview({
                       variant="outline"
                       size="sm"
                       disabled={isCreatingCategory}
-                      onClick={() => onCreateCategory(suggestion.name, suggestion.type)}
+                      onClick={() =>
+                        onCreateCategory(suggestion.name, suggestion.type)
+                      }
                     >
                       <Plus className="size-4" />
                       {suggestion.name}
                       <span className="text-muted-foreground">
-                        {categoryTypeLabels[suggestion.type]} · {suggestion.count}
+                        {categoryTypeLabels[suggestion.type]} ·{" "}
+                        {suggestion.count}
                       </span>
                     </Button>
                   ))}
@@ -430,7 +485,7 @@ export function ImportReview({
                             <span
                               className={cn(
                                 "font-semibold tabular-nums",
-                                isIncome ? "text-success" : "text-destructive"
+                                isIncome ? "text-success" : "text-destructive",
                               )}
                             >
                               {isIncome ? "+" : "-"}
@@ -456,13 +511,19 @@ export function ImportReview({
                           if (value === "__new__") {
                             const suggested = suggestCategoryName(
                               row.description,
-                              row.type
+                              row.type,
                             );
-                            setCreateCategoryFor({ key: row.key, type: row.type });
+                            setCreateCategoryFor({
+                              key: row.key,
+                              type: row.type,
+                            });
                             setNewCategoryName(suggested ?? "");
                             return;
                           }
-                          onUpdateCategory(row.key, value === "none" ? null : value);
+                          onUpdateCategory(
+                            row.key,
+                            value === "none" ? null : value,
+                          );
                         }}
                       >
                         <SelectTrigger className="mt-2 h-8 text-xs">
@@ -498,156 +559,113 @@ export function ImportReview({
               disabled={!canImport || isImporting}
             >
               <UploadCloud className="size-4" />
-              Importar {rows.length} {txLabel}
+              {uncertain
+                ? "Repetir confirmação anterior"
+                : `Importar ${rows.length} ${txLabel}`}
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      {/* Dialog de conflito com lançamentos manuais (mesma data + valor) */}
       <AlertDialog
         open={conflicts !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setConflicts(null);
-            setReviewMode(false);
-          }
+          if (!open) setConflicts(null);
         }}
       >
-        <AlertDialogContent className="max-w-lg">
+        <AlertDialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {conflicts?.length === 1
-                ? "1 transação parece já existir"
-                : `${conflicts?.length ?? 0} transações parecem já existir`}
-            </AlertDialogTitle>
+            <AlertDialogTitle>Conferir possíveis duplicatas</AlertDialogTitle>
             <AlertDialogDescription>
-              Encontramos lançamentos com a mesma data e valor já cadastrados —
-              provavelmente criados à mão, com o nome digitado de outro jeito. O
-              que deseja fazer?
+              Confira cada movimento antes de importar. Manter ambos adiciona um
+              novo lançamento.
             </AlertDialogDescription>
           </AlertDialogHeader>
-
-          {reviewMode ? (
-            <div className="flex max-h-[24rem] flex-col divide-y divide-border overflow-y-auto rounded-2xl border border-border">
-              {conflicts?.map((conflict) => {
-                const decision = decisions[conflict.key] ?? "skip";
-
-                return (
-                  <div
-                    key={conflict.key}
-                    className="flex flex-col gap-2 px-3 py-3"
-                  >
-                    <div className="text-xs text-muted-foreground">
-                      {formatDate(conflict.imported.date)} ·{" "}
-                      {formatCurrency(conflict.imported.amount)}
-                    </div>
-                    <div className="grid gap-1 text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="shrink-0 text-muted-foreground">
-                          Existente:
-                        </span>
-                        <span className="truncate font-medium">
-                          {conflict.existing.title}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="shrink-0 text-muted-foreground">
-                          Importada:
-                        </span>
-                        <span className="truncate font-medium">
-                          {conflict.imported.title}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={decision === "skip" ? "default" : "outline"}
-                        onClick={() =>
-                          setDecisions((prev) => ({
-                            ...prev,
-                            [conflict.key]: "skip",
-                          }))
-                        }
-                      >
-                        Manter existente
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={decision === "replace" ? "default" : "outline"}
-                        onClick={() =>
-                          setDecisions((prev) => ({
-                            ...prev,
-                            [conflict.key]: "replace",
-                          }))
-                        }
-                      >
-                        Substituir
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex max-h-[16rem] flex-col gap-1 overflow-y-auto rounded-2xl border border-border bg-muted/30 px-3 py-2 text-sm">
-              {conflicts?.map((conflict) => (
-                <div
-                  key={conflict.key}
-                  className="flex items-center justify-between gap-3 py-1"
-                >
-                  <span className="truncate">{conflict.imported.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatDate(conflict.imported.date)} ·{" "}
-                    {formatCurrency(conflict.imported.amount)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
-            {reviewMode ? (
-              <Button
-                type="button"
-                disabled={isImporting}
-                onClick={() => runImport(decisions)}
+          {conflicts?.map(
+            ({ key, imported, candidates, occurrence, total, identical }) => (
+              <div
+                key={key}
+                className="grid min-w-0 gap-2 border-b pb-3 text-sm"
               >
-                Confirmar e importar
-              </Button>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  disabled={isImporting}
-                  onClick={() => resolveAll("skip")}
+                <strong className="break-words">
+                  {imported.title} · {formatCurrency(imported.amount)}
+                </strong>
+                <span>
+                  {formatDate(imported.date)} · ocorrência {occurrence} de{" "}
+                  {total} no arquivo · {identical} com o mesmo título no
+                  histórico
+                </span>
+                {identical > 0 && total > identical && occurrence === 1 && (
+                  <span>
+                    Se o extrato inclui os pagamentos anteriores, considere
+                    adicionar apenas a diferença ({total - identical}).
+                  </span>
+                )}
+                <ol className="list-inside list-decimal text-muted-foreground">
+                  {candidates.map((c) => (
+                    <li key={c.id} className="break-words">
+                      {c.title} · {c.id.slice(0, 8)}
+                    </li>
+                  ))}
+                </ol>
+                <select
+                  className="w-full min-w-0 rounded-md border bg-background p-2"
+                  aria-label={`Decisão para ${imported.title}, ocorrência ${occurrence}`}
+                  value={decisions[key] ?? ""}
+                  onChange={(event) =>
+                    setDecisions({ ...decisions, [key]: event.target.value })
+                  }
                 >
-                  Manter as existentes
-                </Button>
+                  <option value="" disabled>
+                    Escolha uma ação
+                  </option>
+                  <option value="skip">
+                    Manter existente e ignorar esta linha
+                  </option>
+                  <option value="add">Manter ambos</option>
+                  {!imported.external_id &&
+                    candidates.map((c, i) => (
+                      <option
+                        key={c.id}
+                        value={c.id}
+                        disabled={Object.entries(decisions).some(
+                          ([k, v]) => k !== key && v === c.id,
+                        )}
+                      >
+                        Substituir {i + 1} · {c.title}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ),
+          )}
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button
+              type="button"
+              disabled={
+                isImporting || conflicts?.some((c) => !decisions[c.key])
+              }
+              onClick={() => submitReview(decisions)}
+            >
+              Confirmar e importar
+            </Button>
+            {conflicts?.length === 1 &&
+              conflicts[0].candidates.length === 1 &&
+              !conflicts[0].imported.external_id &&
+              !decisions[conflicts[0].key] && (
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isImporting}
-                  onClick={() => resolveAll("replace")}
+                  onClick={() =>
+                    submitReview({
+                      [conflicts[0].key]: conflicts[0].candidates[0].id,
+                    })
+                  }
                 >
                   Substituir pelas importadas
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={isImporting}
-                  onClick={() => setReviewMode(true)}
-                >
-                  Revisar uma a uma
-                </Button>
-              </>
-            )}
-            <AlertDialogCancel type="button" disabled={isImporting}>
-              Cancelar
-            </AlertDialogCancel>
+              )}
+            <AlertDialogCancel type="button">Cancelar</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -656,13 +674,18 @@ export function ImportReview({
       <AlertDialog open={createAccountOpen} onOpenChange={setCreateAccountOpen}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Criar conta para {bankDisplayName}</AlertDialogTitle>
+            <AlertDialogTitle>
+              Criar conta para {bankDisplayName}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Preencha os dados da conta. O saldo sugerido é o resultado líquido
               do extrato importado.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <form action={handleCreateAccount} className="flex flex-col gap-5 pt-1">
+          <form
+            action={handleCreateAccount}
+            className="flex flex-col gap-5 pt-1"
+          >
             <FieldGroup className="gap-5">
               <BankPicker defaultBank={bankDisplayName} />
 
@@ -683,7 +706,9 @@ export function ImportReview({
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="import-account-balance">Saldo inicial</FieldLabel>
+                  <FieldLabel htmlFor="import-account-balance">
+                    Saldo inicial
+                  </FieldLabel>
                   <CurrencyInput
                     id="import-account-balance"
                     name="initial_balance"
@@ -696,7 +721,9 @@ export function ImportReview({
               <Field>
                 <FieldLabel htmlFor="import-account-name">
                   Apelido{" "}
-                  <span className="font-normal text-muted-foreground">· opcional</span>
+                  <span className="font-normal text-muted-foreground">
+                    · opcional
+                  </span>
                 </FieldLabel>
                 <Input
                   id="import-account-name"
@@ -708,7 +735,8 @@ export function ImportReview({
 
               {createAccountError ? (
                 <p className="text-sm text-destructive">
-                  Não foi possível criar a conta. Verifique os campos e tente novamente.
+                  Não foi possível criar a conta. Verifique os campos e tente
+                  novamente.
                 </p>
               ) : null}
             </FieldGroup>
@@ -767,7 +795,10 @@ export function ImportReview({
             </Field>
             <Field>
               <FieldLabel>Cor</FieldLabel>
-              <Select value={newCategoryColor} onValueChange={setNewCategoryColor}>
+              <Select
+                value={newCategoryColor}
+                onValueChange={setNewCategoryColor}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>

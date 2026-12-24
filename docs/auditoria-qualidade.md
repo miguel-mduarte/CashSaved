@@ -28,6 +28,8 @@ Proposta sujeita a revisão: inventariar referências incompatíveis sem expor v
 
 ### D2 e D5 · Importação
 
+Atualização sobre 2b4ccd8. D2 já transaciona a substituição e serializa reenvios. O ensaio local D5 reproduziu a colisão entre contas e a perda de multiplicidade entre arquivos. O [ADR 005](adr/005-identidade-de-importacao.md) documenta a correção e seus limites. O parágrafo abaixo descreve o diagnóstico anterior a D2.
+
 Em src/actions/imports.ts, createImportedTransactions remove os IDs escolhidos para substituição antes de inserir o lote em outra chamada. Se a inserção falhar, o redirecionamento de erro não recompõe os registros. É uma janela de perda comprovada no código, sem alegação de incidente. loadExistingForImport descarta o erro de consulta e guarda um único candidato por chave frouxa. A busca de IDs externos usa uma lista potencialmente grande em uma única requisição. O índice único por titular e identificador rejeita repetição sequencial no teste, mas pode colidir entre bancos. Para linhas sem identificador, duas consultas simultâneas podem observar ausência e ambas inserir.
 
 Propor operação transacional no banco sob o papel do usuário, com verificação da sessão, titularidade, versão dos candidatos e decisão explícita. Falha de consulta deve interromper a operação. Distinguir identidade do lote da identidade bancária do item. Preservar identificadores legados até reconciliar colisões. Testar falha entre remoção e inserção, timeout após confirmação, dois pagamentos iguais, reenvio concorrente, seleção obsoleta e soma antes e depois. Reverter o cliente sem apagar o histórico de operações confirmadas.

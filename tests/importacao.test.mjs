@@ -131,3 +131,71 @@ test("D4 • OFX preserva a data civil bancária", () => {
   );
   assert.equal(r.transactions[0].date, "2000-02-29");
 });
+
+import { reviewRows } from "@/lib/imports/review";
+import { fitsAction } from "@/lib/imports/limits";
+
+test("D5 • todas as ocorrências e todos os candidatos ficam disponíveis", () => {
+  const row = {
+    key: "1",
+    title: "Café",
+    amount: 2,
+    date: "2026-01-02",
+    type: "expense",
+    external_id: null,
+  };
+  const candidates = ["1", "2", "3"].map((id) => ({
+    ...row,
+    id,
+    version: "v",
+    title: id === "3" ? "Manual" : row.title,
+    same_destination: true,
+    origin: null,
+  }));
+  const { conflicts } = reviewRows(
+    ["1", "2", "3"].map((key) => ({ ...row, key })),
+    candidates,
+    "account:a",
+  );
+  assert.deepEqual(
+    conflicts.map((c) => [
+      c.occurrence,
+      c.total,
+      c.identical,
+      c.candidates.length,
+    ]),
+    [
+      [1, 3, 2, 3],
+      [2, 3, 2, 3],
+      [3, 3, 2, 3],
+    ],
+  );
+  const bank = { ...row, external_id: "abc" };
+  assert.match(
+    reviewRows([bank, bank], [], "account:a").message,
+    /linhas 1 e 2/,
+  );
+  const legacy = { ...candidates[0], external_id: "abc" };
+  assert.match(reviewRows([bank], [legacy], "account:a").message, /incerta/);
+  assert.match(
+    reviewRows(
+      [bank],
+      [{ ...legacy, origin: "account:a", amount: 7 }],
+      "account:a",
+    ).message,
+    /diferentes/,
+  );
+  assert.deepEqual(
+    reviewRows([bank], [{ ...legacy, origin: "account:a" }], "account:a")
+      .conflicts,
+    [],
+  );
+});
+test("D9 • verifica bytes de todas as decisões e preserva a revisão", async () => {
+  const data = new FormData();
+  data.set("transactions", "á".repeat(450000));
+  assert.equal(await fitsAction(data), true);
+  data.set("choices", "X".repeat(90000));
+  assert.equal(await fitsAction(data), false);
+  assert.equal(data.get("transactions").length, 450000);
+});

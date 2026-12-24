@@ -1,4 +1,5 @@
 "use client";
+import { MAX_FILE_BYTES, MAX_ROWS } from "@/lib/imports/limits";
 import { sumMoney } from "@/lib/money";
 
 import { useMemo, useState, useTransition } from "react";
@@ -9,12 +10,7 @@ import {
   ImportReview,
   type ReviewRow,
 } from "@/components/imports/import-review";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   buildCategoryLearning,
   normalizeText,
@@ -50,7 +46,9 @@ function findBankAccount(accounts: Account[], bank: string | null) {
   if (!bank) return null;
 
   const key = normalizeBank(bank);
-  const matches = accounts.filter(a => a.bank && normalizeBank(a.bank) === key);
+  const matches = accounts.filter(
+    (a) => a.bank && normalizeBank(a.bank) === key,
+  );
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -85,7 +83,7 @@ export function ImportPage({
       const target = normalizeText(created.name);
 
       setCategories((current) =>
-        [...current, created].sort((a, b) => a.name.localeCompare(b.name))
+        [...current, created].sort((a, b) => a.name.localeCompare(b.name)),
       );
       // Aplica a nova categoria às linhas do mesmo tipo que a sugeriram.
       setRows((current) =>
@@ -101,7 +99,7 @@ export function ImportPage({
                 ? { ...row, category_id: created.id }
                 : row;
             })
-          : current
+          : current,
       );
     });
   }
@@ -109,6 +107,10 @@ export function ImportPage({
   async function handleFile(file: File) {
     setError(null);
 
+    if (file.size > MAX_FILE_BYTES) {
+      setError("Arquivo acima de 8 MiB. Use um período menor.");
+      return;
+    }
     const isPdf =
       file.type === "application/pdf" ||
       file.name.toLowerCase().endsWith(".pdf");
@@ -119,9 +121,16 @@ export function ImportPage({
       // PDF é binário: extraímos o texto no navegador antes de detectar o banco.
       content = isPdf ? await extractPdfText(file) : await file.text();
     } catch (cause) {
-      console.error("Failed to read statement file", cause);
+      if (cause instanceof RangeError) {
+        setError(
+          "PDF acima do limite de 100 páginas ou texto excessivo. Use um período menor.",
+        );
+        return;
+      }
       setRows(null);
-      setError("Não foi possível ler este arquivo. Confira se ele não está protegido ou corrompido.");
+      setError(
+        "Não foi possível ler este arquivo. Confira se ele não está protegido ou corrompido.",
+      );
       return;
     }
 
@@ -133,6 +142,10 @@ export function ImportPage({
       return;
     }
 
+    if (result.transactions.length > MAX_ROWS) {
+      setError("O limite é de 5.000 movimentos por arquivo.");
+      return;
+    }
     setBank(result.bank);
 
     setDefaultSource("");
@@ -160,9 +173,9 @@ export function ImportPage({
           transaction.description,
           transaction.type,
           categories,
-          learning
+          learning,
         ),
-      }))
+      })),
     );
   }
 
@@ -170,21 +183,21 @@ export function ImportPage({
     setRows((current) =>
       current
         ? current.map((row) =>
-            row.key === key ? { ...row, category_id: categoryId } : row
+            row.key === key ? { ...row, category_id: categoryId } : row,
           )
-        : current
+        : current,
     );
   }
 
   function removeRow(key: string) {
     setRows((current) =>
-      current ? current.filter((row) => row.key !== key) : current
+      current ? current.filter((row) => row.key !== key) : current,
     );
   }
 
   function handleAccountCreated(account: Account) {
     setAccounts((prev) =>
-      [...prev, account].sort((a, b) => a.name.localeCompare(b.name))
+      [...prev, account].sort((a, b) => a.name.localeCompare(b.name)),
     );
     setDefaultSource(`account:${account.id}`);
     setBankAccountMatch(null);
@@ -195,7 +208,7 @@ export function ImportPage({
     const target = normalizeText(category.name);
 
     setCategories((current) =>
-      [...current, category].sort((a, b) => a.name.localeCompare(b.name))
+      [...current, category].sort((a, b) => a.name.localeCompare(b.name)),
     );
 
     setRows((current) =>
@@ -208,7 +221,7 @@ export function ImportPage({
               ? { ...row, category_id: category.id }
               : row;
           })
-        : current
+        : current,
     );
   }
 
@@ -221,7 +234,9 @@ export function ImportPage({
   }
 
   if (rows) {
-    const netBalance = sumMoney(rows.map(r => r.type === "income" ? r.amount : -r.amount));
+    const netBalance = sumMoney(
+      rows.map((r) => (r.type === "income" ? r.amount : -r.amount)),
+    );
 
     return (
       <ImportReview
@@ -253,7 +268,10 @@ export function ImportPage({
       <CardContent className="flex flex-col gap-4">
         <FileDropzone onFile={handleFile} />
         {error ? (
-          <div role="alert" className="flex items-start gap-2 rounded-3xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-3xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>

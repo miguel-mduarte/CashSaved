@@ -1,3 +1,4 @@
+import { MAX_PAGES, MAX_FILE_BYTES } from "./limits";
 // Extração de texto de PDF no navegador via pdfjs-dist.
 //
 // A ordem do content-stream do PDF (a ordem em que os itens de texto aparecem)
@@ -26,6 +27,8 @@ export async function extractPdfText(file: File): Promise<string> {
   const lines: string[] = [];
 
   try {
+    if (doc.numPages > MAX_PAGES) throw new RangeError();
+    let chars = 0;
     for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
       const page = await doc.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -36,6 +39,8 @@ export async function extractPdfText(file: File): Promise<string> {
           continue;
         }
 
+        chars += item.str.length + 1;
+        if (chars > MAX_FILE_BYTES) throw new RangeError();
         current += item.str;
 
         if (item.hasEOL) {
