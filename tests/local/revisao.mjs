@@ -131,6 +131,43 @@ export async function review(url, key, session, read, db) {
       .eq("name", "Teste");
     assert.ok(!update.error);
     await confirm(false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(origin + "/dashboard/import");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "teste.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Data Lançamento;Histórico;Descrição;Valor;Saldo\n29/02/2028;Pix;Revisado;-10,25;0",
+      ),
+    });
+    await page
+      .getByRole("checkbox", { name: "Confirmo a conta sugerida" })
+      .check();
+    await page.getByRole("button", { name: /Importar 1 transação/i }).click();
+    const pick = page.getByLabel(/Decisão para Revisado/);
+    await pick.selectOption("add");
+    const accept = page.getByRole("button", { name: "Confirmar e importar" });
+    await accept.focus();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await accept.press("Enter");
+    await page.waitForURL((u) => u.searchParams.get("status") === "created");
+    const { data: items } = await db.from("transactions").select("amount");
+    assert.equal(items.length, 2);
+    const { data: receipt } = await db
+      .from("import_receipts")
+      .select("request_id")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+    await page.goto(origin + "/dashboard/import?attempt=" + receipt.request_id);
+    await page.reload();
+    await page.getByText(/Confirmação encontrada/).waitFor();
+    console.log("D5 • manter ambos, recibo após recarga e teclado a 390 px.");
     console.log(
       "Revisão autenticada: edição concorrente preservada e substituição confirmada.",
     );

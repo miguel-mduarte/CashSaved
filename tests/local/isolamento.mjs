@@ -143,3 +143,24 @@ if (process.argv.includes("--browser")) {
     a.db,
   );
 }
+const incoming = [{ ...row, title: "D5", amount: 25 }];
+const review = ok(await a.db.rpc("review_import", { p_rows: incoming }));
+const request = randomUUID();
+const confirm = (db, id) =>
+  db.rpc("confirm_import", {
+    p_rows: incoming,
+    p_request: id,
+    p_revision: review.revision,
+  });
+const both = await Promise.all([
+  confirm(a.db, request),
+  confirm(other, request),
+]);
+assert.deepEqual(both.map(ok), [1, 1]);
+assert.equal((await confirm(other, randomUUID())).error?.code, "P0001");
+assert.equal(
+  ok(await a.db.from("transactions").select("id").eq("title", "D5")).length,
+  1,
+);
+assert.deepEqual(ok(await b.db.from("import_receipts").select("saved")), []);
+console.log("D5 • duas sessões, um recibo, uma gravação e revisão expirada.");
