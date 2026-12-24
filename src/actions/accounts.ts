@@ -1,4 +1,5 @@
 "use server";
+import { businessDay, isCivilDate } from "@/lib/civil-date";
 import { parseMoney } from "@/lib/money";
 
 import { revalidatePath } from "next/cache";
@@ -68,6 +69,8 @@ async function getAuthenticatedContext() {
 function refreshAccountData() {
   revalidatePath("/dashboard/accounts");
   revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/simulator");
+  revalidatePath("/dashboard/forecast");
   revalidatePath("/dashboard");
 }
 
@@ -110,6 +113,7 @@ export async function createAccount(formData: FormData) {
   const bank = normalizeText(formData.get("bank"));
   const type = normalizeText(formData.get("type"));
   const color = normalizeText(formData.get("color"));
+  const opening_date = formData.get("opening_date");
   const initialBalance = parseMoney(formData.get("initial_balance"), {
     allowNegative: true,
   });
@@ -123,6 +127,9 @@ export async function createAccount(formData: FormData) {
     name.length > 80 ||
     !isAccountType(type) ||
     !isAccountColor(color) ||
+    formData.get("confirmed") !== "on" ||
+    !isCivilDate(opening_date) ||
+    opening_date > businessDay() ||
     initialBalance === null
   ) {
     redirect("/dashboard/accounts?status=invalid");
@@ -134,6 +141,7 @@ export async function createAccount(formData: FormData) {
     name,
     bank: bank || null,
     type,
+    opening_date,
     initial_balance: initialBalance,
     color,
   });
@@ -153,6 +161,7 @@ export async function updateAccount(formData: FormData) {
   const bank = normalizeText(formData.get("bank"));
   const type = normalizeText(formData.get("type"));
   const color = normalizeText(formData.get("color"));
+  const opening_date = formData.get("opening_date");
   const initialBalance = parseMoney(formData.get("initial_balance"), {
     allowNegative: true,
   });
@@ -166,6 +175,9 @@ export async function updateAccount(formData: FormData) {
     name.length > 80 ||
     !isAccountType(type) ||
     !isAccountColor(color) ||
+    formData.get("confirmed") !== "on" ||
+    !isCivilDate(opening_date) ||
+    opening_date > businessDay() ||
     initialBalance === null
   ) {
     redirect("/dashboard/accounts?status=invalid");
@@ -179,6 +191,7 @@ export async function updateAccount(formData: FormData) {
         name,
         bank: bank || null,
         type,
+        opening_date,
         initial_balance: initialBalance,
         color,
       },
@@ -433,8 +446,7 @@ export async function bulkDeleteCreditCards(formData: FormData) {
 }
 
 export type CreateAccountResult =
-  | { ok: true; account: Account }
-  | { ok: false };
+  { ok: true; account: Account } | { ok: false };
 
 // Cria uma conta e devolve o registro, sem redirect — usada no fluxo de
 // importação para criar a conta sugerida sem perder o estado da revisão.
@@ -445,6 +457,7 @@ export async function createAccountForImport(
   const bank = normalizeText(formData.get("bank"));
   const type = normalizeText(formData.get("type"));
   const color = normalizeText(formData.get("color"));
+  const opening_date = formData.get("opening_date");
   const initialBalance = parseMoney(formData.get("initial_balance"), {
     allowNegative: true,
   });
@@ -457,6 +470,9 @@ export async function createAccountForImport(
     name.length > 80 ||
     !isAccountType(type) ||
     !isAccountColor(color) ||
+    formData.get("confirmed") !== "on" ||
+    !isCivilDate(opening_date) ||
+    opening_date > businessDay() ||
     initialBalance === null
   ) {
     return { ok: false };
@@ -470,11 +486,12 @@ export async function createAccountForImport(
       name,
       bank: bank || null,
       type,
+      opening_date,
       initial_balance: initialBalance,
       color,
     })
     .select(
-      "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
+      "id, user_id, name, bank, type, opening_date, initial_balance, color, created_at, updated_at"
     )
     .single();
 
@@ -529,6 +546,7 @@ export async function updateAccountAction(
   const bank = normalizeText(formData.get("bank"));
   const type = normalizeText(formData.get("type"));
   const color = normalizeText(formData.get("color"));
+  const opening_date = formData.get("opening_date");
   const initialBalance = parseMoney(formData.get("initial_balance"), {
     allowNegative: true,
   });
@@ -542,6 +560,9 @@ export async function updateAccountAction(
     name.length > 80 ||
     !isAccountType(type) ||
     !isAccountColor(color) ||
+    formData.get("confirmed") !== "on" ||
+    !isCivilDate(opening_date) ||
+    opening_date > businessDay() ||
     initialBalance === null
   ) {
     return { ok: false };
@@ -551,7 +572,14 @@ export async function updateAccountAction(
   const { count, error } = await supabase
     .from("accounts")
     .update(
-      { name, bank: bank || null, type, initial_balance: initialBalance, color },
+      {
+        name,
+        bank: bank || null,
+        type,
+        opening_date,
+        initial_balance: initialBalance,
+        color,
+      },
       { count: "exact" }
     )
     .eq("id", id)

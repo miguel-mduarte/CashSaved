@@ -166,3 +166,20 @@ assert.equal(
 );
 assert.deepEqual(ok(await b.db.from("import_receipts").select("saved")), []);
 console.log("D5 • duas sessões, um recibo, uma gravação e revisão expirada.");
+const many = Array.from({ length: 1001 }, (_, i) => ({
+  user_id: a.id,
+  account_id,
+  title: "D7-" + i,
+  amount: 1,
+  type: "expense",
+  transaction_date: "2028-02-29",
+}));
+ok(await a.db.from("transactions").insert(many));
+assert.equal(
+  ok(await a.db.rpc("cash_snapshot")).transactions.filter((t) =>
+    t.title.startsWith("D7-"),
+  ).length,
+  1001,
+);
+assert.deepEqual(ok(await b.db.rpc("cash_snapshot")).transactions, []);
+console.log("D7 • 1001 movimentos via PostgREST local e isolamento.");

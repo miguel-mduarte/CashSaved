@@ -5,12 +5,11 @@ import { positiveMoney as normalizeAmount } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import {
-  type TransactionType,
-  transactionTypes,
-} from "@/types/transaction";
+import { type TransactionType, transactionTypes } from "@/types/transaction";
 
-function isTransactionType(value: FormDataEntryValue | null): value is TransactionType {
+function isTransactionType(
+  value: FormDataEntryValue | null
+): value is TransactionType {
   return (
     typeof value === "string" &&
     transactionTypes.includes(value as TransactionType)
@@ -124,6 +123,8 @@ async function resolveTransactionSource({
 function refreshTransactionData() {
   revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
+  revalidatePath("/dashboard/simulator");
+  revalidatePath("/dashboard/forecast");
   revalidatePath("/dashboard");
 }
 
@@ -231,6 +232,10 @@ export async function updateTransaction(formData: FormData) {
     .update(
       {
         category_id: categoryId,
+        invoice_entry: Boolean(
+          (source.account_id || source.credit_card_id) &&
+          formData.get("invoice_entry") === "on"
+        ),
         account_id: source.account_id,
         credit_card_id: source.credit_card_id,
         title,
@@ -454,6 +459,10 @@ export async function updateTransactionAction(
     .update(
       {
         category_id: categoryId,
+        invoice_entry: Boolean(
+          (source.account_id || source.credit_card_id) &&
+          formData.get("invoice_entry") === "on"
+        ),
         account_id: source.account_id,
         credit_card_id: source.credit_card_id,
         title,

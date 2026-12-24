@@ -72,6 +72,41 @@ export async function review(url, key, session, read, db) {
         ? route.continue()
         : route.abort(),
     );
+    await page.goto(origin + "/dashboard/simulator");
+    await page
+      .getByText(/Confirme o saldo e a data/)
+      .first()
+      .waitFor();
+    const snapshot = await db.rpc("cash_snapshot");
+    assert.equal(snapshot.error, null);
+    const account = snapshot.data.accounts[0];
+    assert.equal(account.opening_date, null);
+    await page.goto(origin + "/dashboard/accounts");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Ações de Teste" }).press("Enter");
+    await page
+      .getByRole("menuitem", { name: "Editar" })
+      .press("Enter", { timeout: 8000 });
+    await page.locator('input[name="opening_date"]').fill("2020-01-01");
+    await page.locator('input[name="confirmed"]').check();
+    await page
+      .getByRole("button", { name: "Salvar alterações" })
+      .press("Enter");
+    await page
+      .getByText("Pendente", { exact: true })
+      .first()
+      .waitFor({ state: "hidden", timeout: 15000 });
+    assert.equal(
+      (await db.rpc("cash_snapshot")).data.accounts[0].opening_date,
+      "2020-01-01",
+    );
+    await page.goto(origin + "/dashboard/simulator");
+    await page.locator("#installment-product").waitFor();
+    await page.goto(origin + "/dashboard/forecast");
+    await page.getByText("Conciliar previsões com lançamentos").waitFor();
+    console.log(
+      "D7 • abertura pendente, saldo confirmado, simulador e previsão.",
+    );
     await page.goto(origin + "/dashboard/investments");
     await page.getByText("Resultado realizado em vendas").waitFor();
     await page
@@ -98,7 +133,9 @@ export async function review(url, key, session, read, db) {
       "D6 • custo, resultado realizado e nova compra com oito casas.",
     );
     async function confirm(stale) {
-      await page.goto(origin + "/dashboard/import");
+      await page.goto(origin + "/dashboard/import", {
+        waitUntil: "networkidle",
+      });
       await page.locator('input[type="file"]').setInputFiles({
         name: "teste.csv",
         mimeType: "text/csv",
@@ -140,7 +177,7 @@ export async function review(url, key, session, read, db) {
       );
       assert.equal((await read()).title, stale ? "Editado" : "Revisado");
     }
-    await page.goto(origin + "/dashboard/import");
+    await page.goto(origin + "/dashboard/import", { waitUntil: "networkidle" });
     await page.locator('input[type="file"]').setInputFiles({
       name: "datas.csv",
       mimeType: "text/csv",
@@ -158,7 +195,7 @@ export async function review(url, key, session, read, db) {
     await confirm(false);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto(origin + "/dashboard/import");
+    await page.goto(origin + "/dashboard/import", { waitUntil: "networkidle" });
     await page.locator('input[type="file"]').setInputFiles({
       name: "teste.csv",
       mimeType: "text/csv",

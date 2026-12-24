@@ -1,3 +1,5 @@
+import { readCash, CashUnavailable } from "@/lib/cash-read";
+import { isCivilDate } from "@/lib/civil-date";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus, Tags, Upload } from "lucide-react";
@@ -7,15 +9,13 @@ import { TransactionList } from "@/components/transactions/transaction-list";
 import { Button } from "@/components/ui/button";
 import { StatusBanner } from "@/components/ui/status-banner";
 import {
-  type Transaction,
   type TransactionFilterType,
   transactionFilterTypes,
 } from "@/types/transaction";
-import type { Account, CreditCard } from "@/types/account";
-import type { Category } from "@/types/category";
 
 type TransactionsPageProps = {
   searchParams?: Promise<{
+    page?: string;
     status?: string;
     type?: string;
     from?: string;
@@ -69,65 +69,42 @@ export default async function TransactionsPage({
   const categoryFilter =
     params?.category && params.category !== "all" ? params.category : "";
 
-  let query = supabase
-    .from("transactions")
-    .select(
-      "id, user_id, category_id, account_id, credit_card_id, title, description, amount, type, transaction_date, created_at, updated_at"
-    )
-    .eq("user_id", user.id);
-
-  if (selectedType !== "all") {
-    query = query.eq("type", selectedType);
-  }
-
-  if (from) {
-    query = query.gte("transaction_date", from);
-  }
-
-  if (to) {
-    query = query.lte("transaction_date", to);
-  }
-
-  if (categoryFilter) {
-    const categoryIds = categoryFilter.split(",").filter(Boolean);
-    if (categoryIds.length === 1) {
-      query = query.eq("category_id", categoryIds[0]);
-    } else if (categoryIds.length > 1) {
-      query = query.in("category_id", categoryIds);
-    }
-  }
-
-  const [transactionsResult, categoriesResult, accountsResult, cardsResult] =
-    await Promise.all([
-      query
-        .order("transaction_date", { ascending: false })
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("categories")
-        .select("id, user_id, name, color, type, created_at, updated_at")
-        .eq("user_id", user.id)
-        .order("name"),
-      supabase
-        .from("accounts")
-        .select(
-          "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .order("name"),
-      supabase
-        .from("credit_cards")
-        .select(
-          "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .order("name"),
-    ]);
-
-  const transactions = (transactionsResult.data ?? []) as Transaction[];
-  const categories = (categoriesResult.data ?? []) as Category[];
-  const accounts = (accountsResult.data ?? []) as Account[];
-  const cards = (cardsResult.data ?? []) as CreditCard[];
-
+  const data = await readCash(supabase);
+  if (!data) return <CashUnavailable />;
+  if (
+    (params?.from && !isCivilDate(from)) ||
+    (params?.to && !isCivilDate(to)) ||
+    (to && from && from > to)
+  )
+    return (
+      <Link href="/dashboard/transactions">
+        Período inválido. Limpar filtros
+      </Link>
+    );
+  const { categories, accounts, cards } = data;
+  const ids = categoryFilter.split(",").filter(Boolean);
+  const matches = data.transactions.filter(
+    (t) =>
+      (selectedType === "all" || selectedType === t.type) &&
+      (!from || t.transaction_date >= from) &&
+      (!to || t.transaction_date <= to) &&
+      (!ids.length || ids.includes(t.category_id ?? ""))
+  );
+  const pages = Math.max(1, Math.ceil(matches.length / 100));
+  const page = Math.min(
+    pages,
+    Math.max(1, Math.floor(Number(params?.page) || 1))
+  );
+  const transactions = matches.slice((page - 1) * 100, page * 100);
+  const href = (n: number) =>
+    "/dashboard/transactions?" +
+    new URLSearchParams({
+      type: selectedType,
+      category: categoryFilter,
+      from,
+      to,
+      page: String(n),
+    });
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -170,7 +147,15 @@ export default async function TransactionsPage({
         message={params?.status ? statusMessages[params.status] : undefined}
       />
 
+      {pages > 1 && (
+        <nav aria-label="Páginas de transações" className="flex gap-4">
+          {page > 1 && <Link href={href(page - 1)}>Anterior</Link>} Página{" "}
+          {page} de {pages} · {matches.length} registros
+          {page < pages && <Link href={href(page + 1)}>Próxima</Link>}
+        </nav>
+      )}
       <TransactionList
+        key={[page, categoryFilter, selectedType, from, to].join(":")}
         transactions={transactions}
         categories={categories}
         accounts={accounts}

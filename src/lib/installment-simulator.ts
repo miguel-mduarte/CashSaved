@@ -67,7 +67,8 @@ export function simulateInstallment({
   installments,
   purchaseDate,
 }: SimulateInput): InstallmentScenario {
-  if (!isCivilDate(purchaseDate)) throw new RangeError("Data de compra inválida.");
+  if (!isCivilDate(purchaseDate))
+    throw new RangeError("Data de compra inválida.");
   const purchaseKey = purchaseDate.slice(0, 7);
   const amounts = distributeInstallments(totalAmount, installments);
   const byMonth = new Map(
@@ -88,11 +89,52 @@ export function simulateInstallment({
     const projectedBalance = sumMoney([month.income, -expenses]);
     const cumulativeBalance = sumMoney([running, projectedBalance]);
     const commitment = month.income > 0 ? expenses / month.income : null;
-    const risk = moneyRisk(month.income, expenses, cumulativeBalance);
+    let risk = moneyRisk(month.income, expenses, cumulativeBalance);
     // A receita do mês cobre tudo? Caso contrário, o déficit sai da reserva.
     const coveredByIncome = projectedBalance >= 0;
     const usesAccumulatedBalance = !coveredByIncome && cumulativeBalance >= 0;
 
+    // O saldo realizado de hoje já inclui os lançamentos registrados.
+    // Nos dias futuros, debite antes de contar créditos de horário desconhecido.
+    if (month.cashDays && month.asOf) {
+      const day = Math.min(
+        Number(purchaseDate.slice(-2)),
+        new Date(
+          Number(month.key.slice(0, 4)),
+          Number(month.key.slice(5)),
+          0
+        ).getDate()
+      );
+      const due = month.key + "-" + String(day).padStart(2, "0");
+      let available = running;
+      const dates = new Set(month.cashDays.map((d) => d.date));
+      if (installmentAmount) dates.add(due);
+      for (const date of [...dates].sort()) {
+        const flow = month.cashDays.find((d) => d.date === date);
+        const debit = date === due ? installmentAmount : 0;
+        const earned = flow?.income ?? 0;
+        const spent = flow?.expenses ?? 0;
+        const confirmed =
+          date <= month.asOf
+            ? sumMoney([
+                earned,
+                -sumMoney(
+                  month.plannedItems
+                    .filter(
+                      (i) => i.expectedDate === date && i.type === "income"
+                    )
+                    .map((i) => i.amount)
+                ),
+              ])
+            : 0;
+        available = sumMoney([available, confirmed, -spent, -debit]);
+        if (date >= month.asOf) {
+          minCumulativeBalance = Math.min(minCumulativeBalance, available);
+          if (available < 0) risk = "critical";
+        }
+        available = sumMoney([available, earned, -confirmed]);
+      }
+    }
     const monthStart = running;
     running = cumulativeBalance;
     minCumulativeBalance = Math.min(minCumulativeBalance, cumulativeBalance);
@@ -145,7 +187,10 @@ export function simulateInstallment({
         ? startingBalance
         : minCumulativeBalance,
     maxCommitment,
-    feasible: outside.length === 0 && minCumulativeBalance >= 0,
+    feasible:
+      (!baseMonths[0]?.asOf || purchaseDate >= baseMonths[0].asOf) &&
+      outside.length === 0 &&
+      minCumulativeBalance >= 0,
     monthsUsingAccumulatedBalance,
     installmentsBeyondHorizon: outside.length,
     amountBeyondHorizon: sumMoney(outside),
@@ -277,7 +322,7 @@ export function compareInstallmentScenarios({
     reason: recommended
       ? describeRecommendation(recommended, kind)
       : complete.length
-        ? "Nos prazos avaliados por inteiro, o saldo fica negativo. Considere adiar a compra ou reduzir o valor."
+        ? "Nos prazos avaliados por inteiro, falta saldo em pelo menos uma data. Considere adiar a compra ou reduzir o valor."
         : "Sem prazo válido inteiramente dentro da previsão. Não há recomendação.",
     baselineWorstRisk,
     hasSafeOption,

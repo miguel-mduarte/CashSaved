@@ -1,3 +1,5 @@
+import { reconcileOccurrence } from "@/actions/forecast";
+import type { PlannedExpenseOverride } from "@/types/forecast";
 import Link from "next/link";
 import { CalendarPlus, Calculator } from "lucide-react";
 import { ForecastInsights } from "@/components/forecast/forecast-insights";
@@ -14,6 +16,9 @@ type ForecastPageProps = {
   months: ForecastMonth[];
   plannedExpenses: PlannedExpense[];
   startingBalance: number;
+  warning: string;
+  overdue: boolean;
+  overrides: PlannedExpenseOverride[];
   statusMessage?: string;
 };
 
@@ -21,6 +26,9 @@ export function ForecastPage({
   months,
   plannedExpenses,
   statusMessage,
+  warning,
+  overdue,
+  overrides,
 }: ForecastPageProps) {
   return (
     <div className="flex flex-col gap-5">
@@ -30,8 +38,9 @@ export function ForecastPage({
             Previsão financeira
           </h1>
           <p className="text-sm text-muted-foreground">
-            Visualize os próximos meses considerando transações, receitas
-            previstas e despesas planejadas.
+            A projeção usa o saldo de abertura, os lançamentos em conta e as
+            previsões em aberto. Confirme as baixas para não contar o mesmo
+            compromisso duas vezes.
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
@@ -58,13 +67,88 @@ export function ForecastPage({
 
       <StatusBanner message={statusMessage} />
 
-      <ForecastInsights months={months} />
+      {warning && (
+        <p role="alert">
+          {warning}{" "}
+          <Link className="underline" href="/dashboard/accounts">
+            Contas
+          </Link>{" "}
+          ·{" "}
+          <Link className="underline" href="/dashboard/transactions">
+            Transações
+          </Link>
+        </p>
+      )}
+      {overdue && (
+        <p role="alert">
+          Confira as previsões vencidas antes de simular. Corrija as datas ou
+          confirme os lançamentos já realizados.
+        </p>
+      )}
+      <details className="rounded-lg border p-3 text-sm">
+        <summary className="cursor-pointer">
+          Conciliar previsões com lançamentos
+        </summary>
+        <p className="my-2">
+          Marque apenas o que já foi registrado em Transações. A baixa retira
+          esta ocorrência da projeção sem criar um lançamento.
+        </p>
+        {months.map((month) => {
+          const entries = month.plannedItems.map((i) => ({
+            id: i.sourceId,
+            title: i.title,
+            done: false,
+            day: i.expectedDate,
+          }));
+          for (const o of overrides.filter(
+            (o) => o.month === month.startDate && o.is_skipped
+          )) {
+            const plan = plannedExpenses.find(
+              (p) => p.id === o.planned_expense_id
+            );
+            if (plan)
+              entries.push({
+                id: plan.id,
+                title: plan.title,
+                done: true,
+                day: month.key,
+              });
+          }
+          return entries.map((e) => (
+            <form
+              className="flex flex-wrap justify-between gap-2 py-2"
+              key={month.key + e.id}
+              action={reconcileOccurrence}
+            >
+              <input type="hidden" name="planned_expense_id" value={e.id} />
+              <input type="hidden" name="month" value={month.startDate} />
+              <span>
+                {e.day} · {e.title}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                name="settled"
+                value={e.done ? "no" : "yes"}
+                type="submit"
+              >
+                {e.done ? "Desfazer baixa" : "Já lançado"}
+              </Button>
+            </form>
+          ));
+        })}
+      </details>
+      {!warning && !overdue && (
+        <>
+          <ForecastInsights months={months} />
 
-      <ForecastTimeline months={months} />
+          <ForecastTimeline months={months} />
+        </>
+      )}
 
       <PlannedExpensesList plannedExpenses={plannedExpenses} />
 
-      <ForecastSummary months={months} />
+      {!warning && <ForecastSummary months={months} />}
     </div>
   );
 }

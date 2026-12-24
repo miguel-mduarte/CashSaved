@@ -1,6 +1,5 @@
 "use client";
 import { MAX_FILE_BYTES, MAX_ROWS } from "@/lib/imports/limits";
-import { sumMoney } from "@/lib/money";
 
 import { useMemo, useState, useTransition } from "react";
 import { AlertCircle } from "lucide-react";
@@ -234,10 +233,6 @@ export function ImportPage({
   }
 
   if (rows) {
-    const netBalance = sumMoney(
-      rows.map((r) => (r.type === "income" ? r.amount : -r.amount)),
-    );
-
     return (
       <ImportReview
         key={defaultSource}
@@ -248,7 +243,7 @@ export function ImportPage({
         defaultSource={defaultSource}
         bank={bank}
         bankAccountMatch={bankAccountMatch}
-        suggestedBalance={netBalance}
+
         isCreatingCategory={isCreatingCategory}
         onUpdateCategory={updateCategory}
         onCreateCategory={createCategory}

@@ -71,6 +71,7 @@ async function getAuthenticatedContext() {
 
 function refreshForecast() {
   revalidatePath("/dashboard/forecast");
+  revalidatePath("/dashboard/simulator");
   revalidatePath("/dashboard");
 }
 
@@ -80,7 +81,9 @@ export async function createPlannedExpense(formData: FormData) {
   const amount = normalizeAmount(formData.get("amount"));
   const type = normalizeType(formData.get("type"));
   const recurrence = normalizeRecurrence(formData.get("recurrence"));
-  const recurrenceInterval = normalizeInterval(formData.get("recurrence_interval"));
+  const recurrenceInterval = normalizeInterval(
+    formData.get("recurrence_interval")
+  );
   const expectedDate = normalizeText(formData.get("expected_date"));
   const recurrenceEndDate = normalizeOptionalDate(
     formData.get("recurrence_end_date")
@@ -108,8 +111,7 @@ export async function createPlannedExpense(formData: FormData) {
     recurrence,
     recurrence_interval: recurrence === "monthly" ? recurrenceInterval : 1,
     expected_date: expectedDate,
-    recurrence_end_date:
-      recurrence !== "once" ? recurrenceEndDate : null,
+    recurrence_end_date: recurrence !== "once" ? recurrenceEndDate : null,
   });
 
   if (error) {
@@ -128,7 +130,9 @@ export async function updatePlannedExpense(formData: FormData) {
   const amount = normalizeAmount(formData.get("amount"));
   const type = normalizeType(formData.get("type"));
   const recurrence = normalizeRecurrence(formData.get("recurrence"));
-  const recurrenceInterval = normalizeInterval(formData.get("recurrence_interval"));
+  const recurrenceInterval = normalizeInterval(
+    formData.get("recurrence_interval")
+  );
   const expectedDate = normalizeText(formData.get("expected_date"));
   const recurrenceEndDate = normalizeOptionalDate(
     formData.get("recurrence_end_date")
@@ -159,8 +163,7 @@ export async function updatePlannedExpense(formData: FormData) {
         recurrence,
         recurrence_interval: recurrence === "monthly" ? recurrenceInterval : 1,
         expected_date: expectedDate,
-        recurrence_end_date:
-          recurrence !== "once" ? recurrenceEndDate : null,
+        recurrence_end_date: recurrence !== "once" ? recurrenceEndDate : null,
       },
       { count: "exact" }
     )
@@ -209,7 +212,10 @@ export async function upsertPlannedExpenseOverride(formData: FormData) {
     .maybeSingle();
 
   if (plannedExpenseError) {
-    console.error("Failed to validate planned expense override", plannedExpenseError);
+    console.error(
+      "Failed to validate planned expense override",
+      plannedExpenseError
+    );
     redirect("/dashboard/forecast?status=error");
   }
 
@@ -294,4 +300,28 @@ export async function deletePlannedExpense(formData: FormData) {
 
   refreshForecast();
   redirect("/dashboard/forecast?status=deleted");
+}
+
+// Altera só o estado da ocorrência. Um ajuste de data ou valor permanece ao desfazer.
+export async function reconcileOccurrence(formData: FormData) {
+  const planned_expense_id = normalizeText(formData.get("planned_expense_id"));
+  const month = normalizeText(formData.get("month"));
+  if (
+    !isUuid(planned_expense_id) ||
+    !isCivilDate(month) ||
+    month !== monthStart(month)
+  )
+    redirect("/dashboard/forecast?status=invalid");
+  const { supabase, user } = await getAuthenticatedContext();
+  const { error } = await supabase.from("planned_expense_overrides").upsert(
+    {
+      user_id: user.id,
+      planned_expense_id,
+      month,
+      is_skipped: formData.get("settled") === "yes",
+    },
+    { onConflict: "planned_expense_id,month" }
+  );
+  if (error) redirect("/dashboard/forecast?status=error");
+  refreshForecast();
 }

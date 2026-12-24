@@ -188,8 +188,9 @@ export function buildForecast({
   plannedExpenses,
   plannedExpenseOverrides,
   startingBalance = 0,
+  reference,
 }: ForecastInput): ForecastMonth[] {
-  const range = getForecastRange();
+  const range = getForecastRange(12,reference);
   const overrides = overrideBySourceAndMonth(plannedExpenseOverrides);
 
   const base = Array.from({ length: 12 }, (_, index) => {

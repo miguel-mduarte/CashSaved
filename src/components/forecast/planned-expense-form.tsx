@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { toDateValue } from "@/lib/financial-metrics";
+import { businessDay } from "@/lib/civil-date";
 import type { PlannedRecurrence } from "@/types/forecast";
 
 type RecurrenceOption =
@@ -146,7 +146,7 @@ export function PlannedExpenseForm({
                 <DatePicker
                   id="planned-date"
                   name="expected_date"
-                  defaultValue={toDateValue(new Date())}
+                  defaultValue={businessDay()}
                 />
               </Field>
             </div>

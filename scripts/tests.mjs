@@ -10,7 +10,8 @@ const minimum = new Map([
   ["grafico.test.mjs", 1],
   ["previsao.test.mjs", 13],
   ["politica.test.mjs", 6],
-  ["banco.test.mjs", 10],
+  ["banco.test.mjs", 12],
+  ["saldos.test.mjs", 8],
   ["importacao.test.mjs", 10],
 ]);
 const counts = new Map();
