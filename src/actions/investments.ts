@@ -5,11 +5,7 @@ import { parseMoney } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import {
-  ASSET_TYPES,
-  type AssetType,
-  type InvestmentTransactionType,
-} from "@/types/investment";
+import { ASSET_TYPES, type AssetType } from "@/types/investment";
 
 const mvpOperationTypes = ["buy", "sell", "dividend"] as const;
 type MvpOperationType = (typeof mvpOperationTypes)[number];
@@ -20,14 +16,14 @@ function normalizeText(value: FormDataEntryValue | null) {
 
 function normalizePositiveNumber(value: FormDataEntryValue | null) {
   const normalized = normalizeText(value).replace(",", ".");
-  const number = Number(normalized);
-
-  return Number.isFinite(number) && number > 0 ? number : null;
+  return /^\d{1,12}(?:\.\d{1,8})?$/.test(normalized) && /[1-9]/.test(normalized)
+    ? normalized
+    : null;
 }
 
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value
+    value,
   );
 }
 
@@ -78,7 +74,6 @@ export async function createPortfolio(formData: FormData) {
   });
 
   if (error) {
-    console.error("Failed to create portfolio", error);
     redirect("/dashboard/investments?status=error");
   }
 
@@ -87,6 +82,7 @@ export async function createPortfolio(formData: FormData) {
 }
 
 export async function createInvestmentOperation(formData: FormData) {
+  const requestId = normalizeText(formData.get("request_id"));
   const portfolioId = normalizeText(formData.get("portfolio_id"));
   const operationType = normalizeText(formData.get("type"));
   const symbol = normalizeText(formData.get("symbol")).toUpperCase();
@@ -100,6 +96,7 @@ export async function createInvestmentOperation(formData: FormData) {
   const rawQuantity = normalizePositiveNumber(formData.get("quantity"));
 
   if (
+    !isUuid(requestId) ||
     !isUuid(portfolioId) ||
     !isMvpOperationType(operationType) ||
     !symbol ||
@@ -114,87 +111,30 @@ export async function createInvestmentOperation(formData: FormData) {
     redirect("/dashboard/investments?status=invalid");
   }
 
-  const quantity = operationType === "dividend" ? 0 : rawQuantity!;
-  const { supabase, user } = await getAuthenticatedContext();
-  const { data: portfolio } = await supabase
-    .from("portfolios")
-    .select("id")
-    .eq("id", portfolioId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!portfolio) {
-    redirect("/dashboard/investments?status=invalid");
-  }
-
-  let { data: asset } = await supabase
-    .from("assets")
-    .select("id")
-    .eq("symbol", symbol)
-    .eq("market", market)
-    .maybeSingle();
-
-  if (!asset) {
-    const { data: createdAsset, error: assetError } = await supabase
-      .from("assets")
-      .insert({
-        symbol,
-        name: assetName,
-        type: assetType,
-        market,
-        currency: "BRL",
-      })
-      .select("id")
-      .single();
-
-    if (assetError || !createdAsset) {
-      console.error("Failed to create asset", assetError);
-      redirect("/dashboard/investments?status=error");
-    }
-
-    asset = createdAsset;
-  }
-
-  if (operationType === "sell") {
-    const { data: positionTransactions } = await supabase
-      .from("investment_transactions")
-      .select("type, quantity")
-      .eq("user_id", user.id)
-      .eq("portfolio_id", portfolioId)
-      .eq("asset_id", asset.id)
-      .in("type", ["buy", "sell"]);
-
-    const availableQuantity = (positionTransactions ?? []).reduce(
-      (total, transaction) =>
-        total +
-        (transaction.type === "buy" ? 1 : -1) *
-          Number(transaction.quantity),
-      0
-    );
-
-    if (quantity > availableQuantity) {
-      redirect("/dashboard/investments?status=insufficient");
-    }
-  }
-
-  const { error } = await supabase.from("investment_transactions").insert({
-    user_id: user.id,
-    portfolio_id: portfolioId,
-    asset_id: asset.id,
-    type: operationType as InvestmentTransactionType,
-    quantity,
-    price: rawPrice,
-    fees,
-    currency: "BRL",
-    transaction_date: transactionDate,
-    notes: notes || null,
+  const { supabase } = await getAuthenticatedContext();
+  const { error } = await supabase.rpc("record_investment", {
+    p_id: requestId,
+    p_portfolio: portfolioId,
+    p_symbol: symbol,
+    p_market: market,
+    p_name: assetName,
+    p_asset_type: assetType,
+    p_type: operationType,
+    p_quantity: operationType === "dividend" ? "0" : rawQuantity,
+    p_price: rawPrice,
+    p_fees: fees.toFixed(2),
+    p_date: transactionDate,
+    p_notes: notes || null,
   });
-
   if (error) {
-    console.error("Failed to create investment operation", error);
-    redirect("/dashboard/investments?status=error");
+    const status =
+      error.code === "P6001"
+        ? "insufficient"
+        : ["22023", "23514", "22003", "42501"].includes(error.code)
+          ? "invalid"
+          : "error";
+    redirect("/dashboard/investments?status=" + status);
   }
-
   refreshInvestments();
   redirect("/dashboard/investments?status=operation-created");
 }

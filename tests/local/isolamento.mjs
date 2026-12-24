@@ -133,6 +133,8 @@ assert.deepEqual(ok(await b.db.from("transactions").select("id")), []);
 console.log(
   "Supabase local: Auth, Storage, isolamento, rollback e reenvios concorrentes aprovados.",
 );
+const { investments } = await import("./investimentos.mjs");
+await investments(a, other, b);
 if (process.argv.includes("--browser")) {
   const { review } = await import("./revisao.mjs");
   await review(

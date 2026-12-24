@@ -6,11 +6,11 @@ import { checkSuite } from "./policy.mjs";
 
 // O mínimo de cada conjunto deve acompanhar as regressões permanentes.
 const minimum = new Map([
-  ["financeiro.test.mjs", 8],
+  ["financeiro.test.mjs", 11],
   ["grafico.test.mjs", 1],
   ["previsao.test.mjs", 13],
   ["politica.test.mjs", 6],
-  ["banco.test.mjs", 7],
+  ["banco.test.mjs", 10],
   ["importacao.test.mjs", 10],
 ]);
 const counts = new Map();

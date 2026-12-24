@@ -1,21 +1,23 @@
 import { Coins, HandCoins, Layers3 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { formatCurrency, formatDate } from "@/lib/formatters";
-import type {
-  HoldingView,
-  InvestmentMetrics,
-} from "@/lib/investment-metrics";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { currencyFormatter, formatDate } from "@/lib/formatters";
+import type { HoldingView, InvestmentMetrics } from "@/lib/investment-metrics";
 import type {
   Asset,
   InvestmentTransaction,
   Portfolio,
 } from "@/types/investment";
 
+// Intl aceita decimais textuais sem a perda de precisão de Number.
+const units = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 8 });
+const unitCost = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 8,
+});
+function formatCurrency(value: string) {
+  return currencyFormatter.format(value as `${number}`);
+}
 type InvestmentOverviewProps = {
   metrics: InvestmentMetrics;
   portfolios: Portfolio[];
@@ -39,7 +41,7 @@ function MetricStat({
       </div>
       <div className="min-w-0">
         <div className="text-xs text-muted-foreground">{title}</div>
-        <div className="truncate text-base font-semibold tabular-nums">
+        <div className="break-all text-base font-semibold tabular-nums">
           {value}
         </div>
       </div>
@@ -71,20 +73,20 @@ function HoldingsList({ holdings }: { holdings: HoldingView[] }) {
                     {holding.name} · {holding.portfolio_name}
                   </div>
                 </div>
-                <div className="text-sm sm:text-right">
+                <div className="min-w-0 break-all text-sm sm:text-right">
                   <div className="font-medium">
-                    {holding.quantity.toLocaleString("pt-BR", {
-                      maximumFractionDigits: 8,
-                    })}
+                    {units.format(holding.quantity as `${number}`)}
                   </div>
-                  <div className="text-xs text-muted-foreground">Quantidade</div>
+                  <div className="text-xs text-muted-foreground">
+                    Quantidade
+                  </div>
                 </div>
-                <div className="text-sm sm:text-right">
+                <div className="min-w-0 break-all text-sm sm:text-right">
                   <div className="font-semibold">
                     {formatCurrency(holding.invested)}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    PM {formatCurrency(holding.average_cost)}
+                    PM {unitCost.format(holding.average_cost as `${number}`)}
                   </div>
                 </div>
               </div>
@@ -104,20 +106,21 @@ export function InvestmentOverview({
 }: InvestmentOverviewProps) {
   const assetById = new Map(assets.map((asset) => [asset.id, asset]));
   const portfolioById = new Map(
-    portfolios.map((portfolio) => [portfolio.id, portfolio])
+    portfolios.map((portfolio) => [portfolio.id, portfolio]),
   );
   const operationLabels: Record<string, string> = {
     buy: "Compra",
     sell: "Venda",
-    dividend: "Dividendo",
+    dividend: "Dividendo bruto",
+    interest: "Juros",
   };
 
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <CardContent className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-3">
+        <CardContent className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
           <MetricStat
-            title="Valor investido"
+            title="Custo das posições abertas"
             value={formatCurrency(metrics.totalInvested)}
             icon={<Coins className="size-4" />}
           />
@@ -127,8 +130,23 @@ export function InvestmentOverview({
             icon={<Layers3 className="size-4" />}
           />
           <MetricStat
-            title="Proventos registrados"
+            title="Proventos brutos"
             value={formatCurrency(metrics.totalIncome)}
+            icon={<HandCoins className="size-4" />}
+          />
+          <MetricStat
+            title="Resultado realizado em vendas"
+            value={formatCurrency(metrics.realized)}
+            icon={<Coins className="size-4" />}
+          />
+          <MetricStat
+            title="Taxas sobre proventos"
+            value={formatCurrency(metrics.incomeFees)}
+            icon={<HandCoins className="size-4" />}
+          />
+          <MetricStat
+            title="Proventos líquidos"
+            value={formatCurrency(metrics.netIncome)}
             icon={<HandCoins className="size-4" />}
           />
         </CardContent>
@@ -167,12 +185,10 @@ export function InvestmentOverview({
                         </div>
                       </div>
                       <div className="shrink-0 text-sm font-semibold">
-                        {operation.type === "dividend"
+                        {operation.type === "dividend" ||
+                        operation.type === "interest"
                           ? formatCurrency(operation.price)
-                          : `${Number(operation.quantity).toLocaleString(
-                              "pt-BR",
-                              { maximumFractionDigits: 8 }
-                            )} un.`}
+                          : `${units.format(operation.quantity as `${number}`)} un.`}
                       </div>
                     </div>
                   );

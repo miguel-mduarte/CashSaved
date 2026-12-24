@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { ArrowLeftRight, Plus } from "lucide-react";
 import { InvestmentOverview } from "@/components/investments/investment-overview";
@@ -8,11 +9,15 @@ import { FormDialog } from "@/components/ui/form-dialog";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { calculateInvestmentMetrics } from "@/lib/investment-metrics";
 import { createClient } from "@/lib/supabase/server";
-import type {
-  Asset,
-  InvestmentTransaction,
-  Portfolio,
-} from "@/types/investment";
+import type { InvestmentSnapshot } from "@/lib/investment-metrics";
+
+function loadMetrics(snapshot: InvestmentSnapshot) {
+  try {
+    return calculateInvestmentMetrics(snapshot);
+  } catch {
+    return null;
+  }
+}
 
 type InvestmentsPageProps = {
   searchParams?: Promise<{
@@ -23,8 +28,10 @@ type InvestmentsPageProps = {
 const statusMessages: Record<string, string> = {
   "portfolio-created": "Carteira criada com sucesso.",
   "operation-created": "Operação registrada com sucesso.",
-  invalid: "Revise os campos e tente novamente.",
-  insufficient: "Quantidade insuficiente para realizar esta venda.",
+  invalid:
+    "Confira os valores, o tipo do ativo, a moeda BRL e a data até hoje.",
+  insufficient:
+    "A operação deixaria a posição negativa em algum momento do histórico.",
   error: "Não foi possível concluir a operação agora.",
 };
 
@@ -41,39 +48,25 @@ export default async function InvestmentsPage({
     redirect("/login");
   }
 
-  const [portfoliosResult, transactionsResult, assetsResult] =
-    await Promise.all([
-      supabase
-        .from("portfolios")
-        .select(
-          "id, user_id, name, description, is_default, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .order("created_at"),
-      supabase
-        .from("investment_transactions")
-        .select(
-          "id, user_id, portfolio_id, asset_id, type, quantity, price, fees, currency, transaction_date, notes, created_at, updated_at"
-        )
-        .eq("user_id", user.id)
-        .order("transaction_date", { ascending: false })
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("assets")
-        .select(
-          "id, symbol, name, type, market, currency, metadata, created_at, updated_at"
-        ),
-    ]);
-
-  const portfolios = (portfoliosResult.data ?? []) as Portfolio[];
-  const transactions = (transactionsResult.data ??
-    []) as InvestmentTransaction[];
-  const assets = (assetsResult.data ?? []) as Asset[];
-  const metrics = calculateInvestmentMetrics({
-    transactions,
-    assets,
-    portfolios,
-  });
+  const { data, error } = await supabase.rpc("investment_snapshot");
+  const snapshot: InvestmentSnapshot = data;
+  const metrics = error || !data ? null : loadMetrics(snapshot);
+  if (!metrics)
+    return (
+      <div className="grid gap-4">
+        <h1 className="text-2xl font-semibold">Investimentos</h1>
+        <p role="alert">
+          Não foi possível conferir o histórico completo em reais. As posições e
+          os totais estão indisponíveis. Recarregue a página e, se o problema
+          persistir, revise os registros.
+        </p>
+      </div>
+    );
+  const { transactions, assets, portfolios } = snapshot;
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+  const requestId = randomUUID();
   const statusMessage = params?.status
     ? statusMessages[params.status]
     : undefined;
@@ -100,7 +93,12 @@ export default async function InvestmentsPage({
               </Button>
             }
           >
-            <OperationForm portfolios={portfolios} embedded />
+            <OperationForm
+              portfolios={portfolios}
+              requestId={requestId}
+              today={today}
+              embedded
+            />
           </FormDialog>
           <FormDialog
             title="Nova carteira"

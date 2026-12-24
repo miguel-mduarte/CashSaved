@@ -4,12 +4,7 @@ import { useState } from "react";
 import { ArrowLeftRight, Plus } from "lucide-react";
 import { createInvestmentOperation } from "@/actions/investments";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -22,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { toDateValue } from "@/lib/financial-metrics";
+
 import { ASSET_TYPES, type Portfolio } from "@/types/investment";
 
 const assetTypeLabels: Record<(typeof ASSET_TYPES)[number], string> = {
@@ -36,9 +31,13 @@ const assetTypeLabels: Record<(typeof ASSET_TYPES)[number], string> = {
 
 export function OperationForm({
   portfolios,
+  requestId,
+  today,
   embedded = false,
 }: {
   portfolios: Portfolio[];
+  requestId: string;
+  today: string;
   embedded?: boolean;
 }) {
   const [type, setType] = useState("buy");
@@ -50,157 +49,160 @@ export function OperationForm({
       Crie uma carteira antes de registrar operações.
     </div>
   ) : (
-          <form action={createInvestmentOperation}>
-            <FieldGroup className="gap-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel>Carteira</FieldLabel>
-                  <Select
-                    name="portfolio_id"
-                    defaultValue={
-                      portfolios.find((portfolio) => portfolio.is_default)?.id ??
-                      portfolios[0].id
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Carteira" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {portfolios.map((portfolio) => (
-                        <SelectItem key={portfolio.id} value={portfolio.id}>
-                          {portfolio.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel>Operação</FieldLabel>
-                  <Select name="type" value={type} onValueChange={setType}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="buy">Comprar</SelectItem>
-                      <SelectItem value="sell">Vender</SelectItem>
-                      <SelectItem value="dividend">Dividendo</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
+    <form action={createInvestmentOperation}>
+      <input type="hidden" name="request_id" value={requestId} />
+      <p className="mb-4 text-sm text-muted-foreground">
+        Valores em reais. Use até oito casas decimais no preço e na quantidade.
+        Registre as operações do mesmo dia em ordem.
+      </p>
+      <FieldGroup className="gap-5">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel>Carteira</FieldLabel>
+            <Select
+              name="portfolio_id"
+              defaultValue={
+                portfolios.find((portfolio) => portfolio.is_default)?.id ??
+                portfolios[0].id
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Carteira" />
+              </SelectTrigger>
+              <SelectContent>
+                {portfolios.map((portfolio) => (
+                  <SelectItem key={portfolio.id} value={portfolio.id}>
+                    {portfolio.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel>Operação</FieldLabel>
+            <Select name="type" value={type} onValueChange={setType}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="buy">Comprar</SelectItem>
+                <SelectItem value="sell">Vender</SelectItem>
+                <SelectItem value="dividend">Dividendo</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="asset-symbol">Código</FieldLabel>
-                  <Input
-                    id="asset-symbol"
-                    name="symbol"
-                    maxLength={20}
-                    placeholder="Ex: PETR4"
-                    required
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="asset-name">Nome do ativo</FieldLabel>
-                  <Input
-                    id="asset-name"
-                    name="asset_name"
-                    placeholder="Ex: Petrobras"
-                    required
-                  />
-                </Field>
-              </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="asset-symbol">Código</FieldLabel>
+            <Input
+              id="asset-symbol"
+              name="symbol"
+              maxLength={20}
+              placeholder="Ex: PETR4"
+              required
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="asset-name">Nome do ativo</FieldLabel>
+            <Input
+              id="asset-name"
+              name="asset_name"
+              placeholder="Ex: Petrobras"
+              required
+            />
+          </Field>
+        </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel>Tipo de ativo</FieldLabel>
-                  <Select name="asset_type" defaultValue="stock">
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ASSET_TYPES.map((assetType) => (
-                        <SelectItem key={assetType} value={assetType}>
-                          {assetTypeLabels[assetType]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="asset-market">Mercado</FieldLabel>
-                  <Input
-                    id="asset-market"
-                    name="market"
-                    defaultValue="B3"
-                    maxLength={20}
-                    required
-                  />
-                </Field>
-              </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel>Tipo de ativo</FieldLabel>
+            <Select name="asset_type" defaultValue="stock">
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ASSET_TYPES.map((assetType) => (
+                  <SelectItem key={assetType} value={assetType}>
+                    {assetTypeLabels[assetType]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="asset-market">Mercado</FieldLabel>
+            <Input
+              id="asset-market"
+              name="market"
+              defaultValue="B3"
+              maxLength={20}
+              required
+            />
+          </Field>
+        </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                {!isDividend ? (
-                  <Field>
-                    <FieldLabel htmlFor="operation-quantity">
-                      Quantidade
-                    </FieldLabel>
-                    <Input
-                      id="operation-quantity"
-                      name="quantity"
-                      type="number"
-                      min="0.00000001"
-                      step="0.00000001"
-                      required
-                    />
-                  </Field>
-                ) : null}
-                <Field>
-                  <FieldLabel htmlFor="operation-price">
-                    {isDividend ? "Valor recebido" : "Preço unitário"}
-                  </FieldLabel>
-                  <Input
-                    id="operation-price"
-                    name="price"
-                    type="number"
-                    min="0.00000001"
-                    step="0.00000001"
-                    required
-                  />
-                </Field>
-              </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {!isDividend ? (
+            <Field>
+              <FieldLabel htmlFor="operation-quantity">Quantidade</FieldLabel>
+              <Input
+                id="operation-quantity"
+                name="quantity"
+                type="number"
+                min="0.00000001"
+                step="0.00000001"
+                required
+              />
+            </Field>
+          ) : null}
+          <Field>
+            <FieldLabel htmlFor="operation-price">
+              {isDividend ? "Dividendo bruto (R$)" : "Preço unitário (R$)"}
+            </FieldLabel>
+            <Input
+              id="operation-price"
+              name="price"
+              type="number"
+              min="0.00000001"
+              step="0.00000001"
+              required
+            />
+          </Field>
+        </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="operation-fees">Taxas</FieldLabel>
-                  <CurrencyInput id="operation-fees" name="fees" />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="operation-date">Data</FieldLabel>
-                  <DatePicker
-                    id="operation-date"
-                    name="transaction_date"
-                    defaultValue={toDateValue(new Date())}
-                  />
-                </Field>
-              </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="operation-fees">Taxas</FieldLabel>
+            <CurrencyInput id="operation-fees" name="fees" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="operation-date">Data</FieldLabel>
+            <DatePicker
+              id="operation-date"
+              name="transaction_date"
+              defaultValue={today}
+            />
+          </Field>
+        </div>
 
-              <Field>
-                <FieldLabel htmlFor="operation-notes">Observações</FieldLabel>
-                <Textarea
-                  id="operation-notes"
-                  name="notes"
-                  rows={3}
-                  placeholder="Detalhes opcionais"
-                />
-              </Field>
+        <Field>
+          <FieldLabel htmlFor="operation-notes">Observações</FieldLabel>
+          <Textarea
+            id="operation-notes"
+            name="notes"
+            rows={3}
+            placeholder="Detalhes opcionais"
+          />
+        </Field>
 
-              <Button type="submit" className="w-full sm:w-fit">
-                <Plus className="size-4" />
-                Registrar operação
-              </Button>
-            </FieldGroup>
-          </form>
+        <Button type="submit" className="w-full sm:w-fit">
+          <Plus className="size-4" />
+          Registrar operação
+        </Button>
+      </FieldGroup>
+    </form>
   );
 
   if (embedded) {
