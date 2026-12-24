@@ -4,6 +4,8 @@ Base auditada em 3cbb331 e revisitada em cbd4621, com develop em 3da8338. A [aud
 
 ## Integridade e segurança
 
+Atualização após c6aeecb. D1 a D6 já constam no histórico remoto. As verificações prévias nas linhas abaixo registram o planejamento original. Não reaplicar esses incrementos.
+
 | ID | Prioridade · gravidade · esforço | Natureza e impacto | Dependência e próximo aceite |
 | --- | --- | --- | --- |
 | D1 | P0 · crítica · G | Correção local em d66351f. Cinco relações privadas testadas em inclusão e edição. | Revisar legado, locks e restauração. Aplicação remota pendente. |
@@ -12,7 +14,7 @@ Base auditada em 3cbb331 e revisitada em cbd4621, com develop em 3da8338. A [aud
 | D4 | P1 · alta · M | [Datas, destino e categorias](adr/004-datas-e-vinculos.md) com testes de importação, calendário e banco. | Revisar compatibilidade histórica e locks antes da aplicação remota. |
 | D5 | P1 · alta · G | [Identidade de importação](adr/005-identidade-de-importacao.md) testada localmente com duas sessões. | Antes de publicar, revisar IDs legados, retenção, recuperação e contenção. |
 | D6 | P1 · alta · G | [Posições em BRL](adr/006-posicoes.md) protegidas localmente por ordem persistida e trava por titular. | Antes de publicar, conferir legado, restauração, bloqueios e volume. Conversão de moedas fica fora do MVP. |
-| D7 | P1 · alta · M | Risco de projeções parciais, corte de histórico e saldo ambíguo. | Definir saldo de abertura e fuso. Comparar 1.001 registros com soma independente e simular falha de consulta. |
+| D7 | P1 · alta · M | [Abertura e caixa](adr/007-saldos.md) com leitura integral, conciliação manual e simulação por data em validação local. | Antes de publicar, medir volume, revisar legado e ensaiar recuperação. Monitorar custo da leitura integral e reconciliação após substituições. |
 | D8 | P1 · alta · M | Risco de exposição em logs e fotos públicas, perfil ausente após callback. | Definir retenção, consentimento e recuperação. Testar falha de Storage e perfil, sem carga pessoal nos logs. |
 | D9 | P1 · alta · M | Proteção parcial D5 para arquivo, PDF, quantidade e envio. Excesso de bytes comprovado em lote sintético. Risco de rejeição antes da ação e de travamento ao ler arquivos grandes. | D2 para fracionamento. Medir bytes e páginas, recusar antes do envio sem perder edições, testar limites e repetição. |
 
@@ -33,6 +35,6 @@ Base auditada em 3cbb331 e revisitada em cbd4621, com develop em 3da8338. A [aud
 
 ## Sequência recomendada
 
-1. Revisar as correções locais de D1 e D2 conforme [ADR 002](adr/002-integridade-e-importacao.md). Concluir E1 e inventário de legado antes de autorizar implantação.
-2. D3 e D4 com exemplos aprovados. Em seguida D5, D6 e D7 com ensaios de concorrência e volume. Antecipar a medição e recusa de D9 antes de ampliar a importação. D8 pode avançar em paralelo se não tocar nos mesmos contratos.
+1. Concluir a validação do D7 e revisar a implantação separadamente. Preservar contas pendentes até confirmação do titular.
+2. D8 e E1 para privacidade e autenticação. Medir limites e recuperação da revisão em D9 antes de ampliar importações.
 3. E2–E4 conforme os arquivos forem tocados. Priorizar F1 e F2 antes de Open Finance ou IA externa. Manter [visão de importação](../Importacoes-de-extratos.md), [previsão](../previsoes.md) e [UI otimista](../optimist-ui.md) como histórico.

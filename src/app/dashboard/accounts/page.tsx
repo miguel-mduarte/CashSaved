@@ -1,3 +1,6 @@
+import { readCash, CashUnavailable } from "@/lib/cash-read";
+import { businessDay } from "@/lib/civil-date";
+import { projectCash } from "@/lib/cash";
 import { sumMoney } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { CreditCard as CreditCardIcon, Plus } from "lucide-react";
@@ -39,9 +42,12 @@ function buildSummary(
   accounts: Account[],
   cards: CreditCard[]
 ): AccountsSummaryData {
-  const totalBalance = sumMoney(accounts.map(account => account.initial_balance));
-  const totalLimit = sumMoney(cards.map(card => card.credit_limit));
-  const usedLimit = sumMoney(cards.map(card => card.used_amount));
+  const totalBalance =
+    accounts.length && accounts.every((a) => a.currentBalance != null)
+      ? sumMoney(accounts.map((a) => a.currentBalance!))
+      : null;
+  const totalLimit = sumMoney(cards.map((card) => card.credit_limit));
+  const usedLimit = sumMoney(cards.map((card) => card.used_amount));
 
   return {
     totalBalance,
@@ -51,7 +57,9 @@ function buildSummary(
   };
 }
 
-export default async function AccountsPage({ searchParams }: AccountsPageProps) {
+export default async function AccountsPage({
+  searchParams,
+}: AccountsPageProps) {
   const params = await searchParams;
   const supabase = await createClient();
   const {
@@ -62,25 +70,11 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     redirect("/login");
   }
 
-  const [accountsResult, cardsResult] = await Promise.all([
-    supabase
-      .from("accounts")
-      .select(
-        "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .order("name"),
-    supabase
-      .from("credit_cards")
-      .select(
-        "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .order("name"),
-  ]);
-
-  const accounts = (accountsResult.data ?? []) as Account[];
-  const cards = (cardsResult.data ?? []) as CreditCard[];
+  const data = await readCash(supabase);
+  if (!data) return <CashUnavailable />;
+  const cash = projectCash(data, businessDay());
+  const { accounts } = cash;
+  const { cards } = data;
   const summary = buildSummary(accounts, cards);
   const statusMessage = params?.status
     ? statusMessages[params.status]
@@ -131,6 +125,10 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
       <StatusBanner message={statusMessage} />
 
       <AccountsSummary summary={summary} />
+      <p className="text-sm text-muted-foreground">
+        Saldo pelos lançamentos da conta até hoje. Compras no cartão só afetam o
+        caixa pelo pagamento da fatura. {cash.warning}
+      </p>
 
       <AccountList accounts={accounts} />
 

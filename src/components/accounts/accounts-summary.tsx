@@ -40,10 +40,18 @@ export function AccountsSummary({ summary }: { summary: AccountsSummaryData }) {
     <Card>
       <CardContent className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
         <SummaryStat
-          title="Saldo total"
-          value={formatCurrency(summary.totalBalance)}
+          title="Saldo em contas"
+          value={
+            summary.totalBalance == null
+              ? "Pendente"
+              : formatCurrency(summary.totalBalance)
+          }
           icon={<Wallet className="size-4" />}
-          emphasis={summary.totalBalance < 0 ? "negative" : undefined}
+          emphasis={
+            summary.totalBalance != null && summary.totalBalance < 0
+              ? "negative"
+              : undefined
+          }
         />
         <SummaryStat
           title="Limite total"

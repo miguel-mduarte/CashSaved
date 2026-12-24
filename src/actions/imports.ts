@@ -332,6 +332,8 @@ export async function createImportedTransactions(formData: FormData) {
 
   revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/accounts");
+  revalidatePath("/dashboard/simulator");
+  revalidatePath("/dashboard/forecast");
   revalidatePath("/dashboard");
 
   const params = new URLSearchParams({

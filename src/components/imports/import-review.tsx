@@ -1,4 +1,5 @@
 "use client";
+import { Opening } from "@/components/accounts/opening";
 import { fitsAction, TOO_LARGE } from "@/lib/imports/limits";
 import { sumMoney } from "@/lib/money";
 
@@ -78,7 +79,7 @@ type ImportReviewProps = {
   defaultSource: string;
   bank: string | null;
   bankAccountMatch: "found" | "not-found" | null;
-  suggestedBalance: number;
+
   isCreatingCategory: boolean;
   onUpdateCategory: (key: string, categoryId: string | null) => void;
   onCreateCategory: (name: string, type: "income" | "expense") => void;
@@ -96,7 +97,7 @@ export function ImportReview({
   defaultSource,
   bank,
   bankAccountMatch,
-  suggestedBalance,
+
   isCreatingCategory,
   onUpdateCategory,
   onCreateCategory,
@@ -672,14 +673,15 @@ export function ImportReview({
 
       {/* Dialog de criação de conta para banco detectado */}
       <AlertDialog open={createAccountOpen} onOpenChange={setCreateAccountOpen}>
-        <AlertDialogContent className="max-w-md">
+        <AlertDialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>
               Criar conta para {bankDisplayName}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Preencha os dados da conta. O saldo sugerido é o resultado líquido
-              do extrato importado.
+              Preencha os dados da conta. Informe o saldo anterior ao primeiro
+              movimento que deseja incluir. Não use o resultado líquido do
+              extrato.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <form
@@ -713,8 +715,10 @@ export function ImportReview({
                     id="import-account-balance"
                     name="initial_balance"
                     allowNegative
-                    defaultValue={suggestedBalance}
                   />
+                </Field>
+                <Field>
+                  <Opening />
                 </Field>
               </div>
 

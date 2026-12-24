@@ -24,7 +24,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { toDateValue } from "@/lib/financial-metrics";
+import { businessDay } from "@/lib/civil-date";
 import { formatCurrency } from "@/lib/formatters";
 import { compareInstallmentScenarios } from "@/lib/installment-simulator";
 import { cn } from "@/lib/utils";
@@ -229,8 +229,6 @@ function ScenarioImpact({
   );
 }
 
-const TODAY = toDateValue(new Date());
-
 export function InstallmentSimulator({
   months,
   startingBalance,
@@ -240,10 +238,11 @@ export function InstallmentSimulator({
   startingBalance: number;
   embedded?: boolean;
 }) {
+  const today = months[0]?.asOf ?? businessDay();
   const [resetKey, setResetKey] = useState(0);
   const [productName, setProductName] = useState("");
   const [amount, setAmount] = useState(0);
-  const [purchaseDate, setPurchaseDate] = useState(TODAY);
+  const [purchaseDate, setPurchaseDate] = useState(today);
   const [customInstallments, setCustomInstallments] = useState("");
   const [selectedInstallments, setSelectedInstallments] = useState<
     number | null
@@ -252,7 +251,7 @@ export function InstallmentSimulator({
   function handleReset() {
     setProductName("");
     setAmount(0);
-    setPurchaseDate(TODAY);
+    setPurchaseDate(today);
     setCustomInstallments("");
     setSelectedInstallments(null);
     setResetKey((k) => k + 1);
@@ -274,7 +273,7 @@ export function InstallmentSimulator({
   }, [customCount, invalidTerm]);
 
   const comparison = useMemo(() => {
-    if (amount <= 0 || amount > maxMoney || !isCivilDate(purchaseDate)) {
+    if (amount <= 0 || amount > maxMoney || !isCivilDate(purchaseDate) || purchaseDate < today) {
       return null;
     }
 
@@ -285,7 +284,7 @@ export function InstallmentSimulator({
       purchaseDate,
       options,
     });
-  }, [amount, purchaseDate, months, startingBalance, options]);
+  }, [amount, purchaseDate, months, startingBalance, options, today]);
 
   const activeScenario = comparison
     ? (comparison.scenarios.find(
@@ -297,9 +296,9 @@ export function InstallmentSimulator({
 
   const description = (
     <p className="text-sm text-muted-foreground">
-      Descubra se você pode comprar algo e qual o melhor número de parcelas sem
-      comprometer seu saldo. Se a data escolhida não for boa, sugerimos o melhor
-      mês para começar.
+      Estimativa pelo caixa conjunto das contas. Cada parcela vence no dia da
+      compra ou no último dia de meses mais curtos. Saídas futuras vêm antes de
+      créditos do mesmo dia. Confira o vencimento real da fatura.
     </p>
   );
 
@@ -362,6 +361,7 @@ export function InstallmentSimulator({
               </p>
             </Field>
 
+            {purchaseDate < today && <p role="alert">Escolha hoje ou uma data futura.</p>}
             {comparison ? (
               <Button
                 type="button"

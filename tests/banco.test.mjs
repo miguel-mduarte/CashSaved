@@ -718,3 +718,55 @@ test("D6 • RPC desfaz ativo órfão, valida reenvio e inclui mais de mil opera
     denied,
   );
 });
+
+test("D7 • leitura integral, privada e estável inclusive acima de mil linhas", async (t) => {
+  const db = await database(t);
+  await db.exec(read("schema.sql"));
+  await db.exec("set role anon");
+  await assert.rejects(db.query("select public.cash_snapshot()"), denied);
+  await login(db, ana);
+  await db.exec(
+    "insert into profiles(id) values(auth.uid());insert into accounts(user_id,name,type) values(auth.uid(),'A','cash');insert into transactions(user_id,title,type,amount,transaction_date) select auth.uid(),'T','expense',1,'2028-02-29' from generate_series(1,5000)",
+  );
+  const get = async () =>
+    (await db.query("select cash_snapshot() as s")).rows[0].s;
+  const first = await get();
+  assert.equal(first.transactions.length, 5000);
+  assert.equal(first.accounts[0].opening_date, null);
+  assert.deepEqual(
+    (await get()).transactions.map((t) => t.id),
+    first.transactions.map((t) => t.id),
+  );
+  await login(db, bia);
+  assert.deepEqual((await get()).transactions, []);
+  assert.deepEqual((await get()).accounts, []);
+});
+test("D7 • legado mantém saldo e balance_date sem inferir abertura", async (t) => {
+  const db = await database(t);
+  const migration = "20261224_07_cash.sql";
+  await db.exec(read("migrations/" + baseline));
+  for (const name of readdirSync("database/migrations").sort()) {
+    if (name > baseline && name < migration && name.endsWith(".sql"))
+      await db.exec(read("migrations/" + name));
+  }
+  await db.exec("alter table accounts add column balance_date date");
+  await login(db, ana);
+  await db.exec(
+    "insert into profiles(id) values(auth.uid()); insert into accounts(user_id,name,type,initial_balance,balance_date) values(auth.uid(),'A','cash',-1.23,'2028-02-29')",
+  );
+  await db.exec("reset role");
+  const sql = read("migrations/" + migration);
+  await db.exec(sql.replace("commit;", "rollback;"));
+  assert.equal(
+    (await db.query("select to_regprocedure('public.cash_snapshot()') as rpc"))
+      .rows[0].rpc,
+    null,
+  );
+  await db.exec(sql);
+  await login(db, ana);
+  const a = (await db.query("select cash_snapshot()->'accounts'->0 as a"))
+    .rows[0].a;
+  assert.equal(a.initial_balance, -1.23);
+  assert.equal(a.balance_date, "2028-02-29");
+  assert.equal(a.opening_date, null);
+});

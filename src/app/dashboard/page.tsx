@@ -1,7 +1,9 @@
+import { readCash, CashUnavailable } from "@/lib/cash-read";
+import { businessDay } from "@/lib/civil-date";
+import { isPayment } from "@/lib/cash";
 import { redirect } from "next/navigation";
 import { FinancialOverview } from "@/components/dashboard/financial-overview";
 import {
-  type Category,
   calculateFinancialMetrics,
   getMonthRange,
   getPreviousMonthRange,
@@ -9,9 +11,6 @@ import {
 } from "@/lib/financial-metrics";
 import { formatMonth } from "@/lib/formatters";
 import { createClient } from "@/lib/supabase/server";
-import type { Transaction } from "@/types/transaction";
-import type { Category as FormCategory } from "@/types/category";
-import type { Account, CreditCard } from "@/types/account";
 
 function parseMonthParam(month?: string | string[]) {
   const value = Array.isArray(month) ? month[0] : month;
@@ -56,87 +55,32 @@ export default async function DashboardPage({
 
   const name =
     user.user_metadata?.full_name ?? user.user_metadata?.name ?? user.email;
-  const selectedDate = parseMonthParam(params?.month) ?? new Date();
+  const today = businessDay();
+  const selectedDate =
+    parseMonthParam(params?.month) ?? new Date(today + "T12:00:00");
   const monthRange = getMonthRange(selectedDate);
   const previousMonthRange = getPreviousMonthRange(selectedDate);
   const nextMonthRange = getNextMonthRange(selectedDate);
   const prevMonth = formatMonthParam(previousMonthRange.start);
   const nextMonth = formatMonthParam(nextMonthRange.start);
 
-  const [
-    monthlyTransactionsResult,
-    previousMonthlyTransactionsResult,
-    recentTransactionsResult,
-    categoriesResult,
-    formCategoriesResult,
-    accountsResult,
-    cardsResult,
-  ] = await Promise.all([
-    supabase
-      .from("transactions")
-      .select(
-        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .gte("transaction_date", monthRange.startDate)
-      .lt("transaction_date", monthRange.endDate)
-      .order("transaction_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("transactions")
-      .select(
-        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .gte("transaction_date", previousMonthRange.startDate)
-      .lt("transaction_date", previousMonthRange.endDate)
-      .order("transaction_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("transactions")
-      .select(
-        "id, user_id, category_id, title, description, amount, type, transaction_date, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .order("transaction_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("categories")
-      .select("id, name, color")
-      .eq("user_id", user.id),
-    supabase
-      .from("categories")
-      .select("id, user_id, name, color, type, created_at, updated_at")
-      .eq("user_id", user.id)
-      .order("name"),
-    supabase
-      .from("accounts")
-      .select(
-        "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .order("name"),
-    supabase
-      .from("credit_cards")
-      .select(
-        "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at"
-      )
-      .eq("user_id", user.id)
-      .order("name"),
-  ]);
-
-  const monthlyTransactions = (monthlyTransactionsResult.data ??
-    []) as Transaction[];
-  const previousMonthlyTransactions = (
-    previousMonthlyTransactionsResult.data ?? []
-  ) as Transaction[];
-  const recentTransactions = (recentTransactionsResult.data ??
-    []) as Transaction[];
-  const categories = (categoriesResult.data ?? []) as Category[];
-  const formCategories = (formCategoriesResult.data ?? []) as FormCategory[];
-  const accounts = (accountsResult.data ?? []) as Account[];
-  const cards = (cardsResult.data ?? []) as CreditCard[];
+  const data = await readCash(supabase);
+  if (!data) return <CashUnavailable />;
+  const { categories, accounts, cards } = data;
+  const formCategories = categories;
+  const inPeriod = (range: ReturnType<typeof getMonthRange>) =>
+    data.transactions.filter(
+      (t) =>
+        !isPayment(t) &&
+        t.transaction_date <= today &&
+        t.transaction_date >= range.startDate &&
+        t.transaction_date < range.endDate
+    );
+  const monthlyTransactions = inPeriod(monthRange);
+  const previousMonthlyTransactions = inPeriod(previousMonthRange);
+  const recentTransactions = data.transactions
+    .filter((t) => t.transaction_date <= today)
+    .slice(0, 5);
   const metrics = calculateFinancialMetrics({
     transactions: monthlyTransactions,
     categories,
@@ -168,7 +112,8 @@ export default async function DashboardPage({
           Bem-vindo, {name}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Aqui está um resumo das suas finanças.
+          Resultado dos lançamentos até hoje. Pagamentos marcados como fatura
+          não repetem a despesa do cartão.
         </p>
       </div>
 

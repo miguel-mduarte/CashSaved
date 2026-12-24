@@ -1,8 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { updateTransaction, updateTransactionAction } from "@/actions/transactions";
+import {
+  updateTransaction,
+  updateTransactionAction,
+} from "@/actions/transactions";
 import { TransactionCategorySelect } from "@/components/transactions/transaction-category-select";
 import { TransactionSourceSelect } from "@/components/transactions/transaction-source-select";
 import { Button } from "@/components/ui/button";
@@ -14,10 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Account, CreditCard } from "@/types/account";
 import type { Category } from "@/types/category";
-import {
-  encodeTransactionSource,
-  type Transaction,
-} from "@/types/transaction";
+import { encodeTransactionSource, type Transaction } from "@/types/transaction";
 
 type EditTransactionFormProps = {
   transaction: Transaction;
@@ -35,6 +35,8 @@ export function EditTransactionForm({
   cards,
   onSuccess,
 }: EditTransactionFormProps) {
+  const original = encodeTransactionSource(transaction);
+  const [source, setSource] = useState(original);
   const [, startTransition] = useTransition();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -100,7 +102,8 @@ export function EditTransactionForm({
           <TransactionSourceSelect
             accounts={accounts}
             cards={cards}
-            defaultValue={encodeTransactionSource(transaction)}
+            defaultValue={original}
+            onChange={setSource}
           />
         </Field>
 
@@ -116,6 +119,21 @@ export function EditTransactionForm({
           />
         </Field>
 
+        {(source.startsWith("card:") ||
+          (source.startsWith("account:") &&
+            transaction.type === "expense")) && (
+          <label className="flex gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="invoice_entry"
+              key={source}
+              defaultChecked={source === original && transaction.invoice_entry}
+            />
+            {source.startsWith("card:")
+              ? "Já conciliado com a fatura paga. Não descontar outra vez do caixa."
+              : "Pagamento de fatura com despesas já registradas no cartão. Debitar da conta sem repetir a despesa no painel."}
+          </label>
+        )}
         <DialogFooter>
           <Button type="submit">Salvar alterações</Button>
         </DialogFooter>

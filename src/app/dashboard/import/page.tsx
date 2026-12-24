@@ -1,13 +1,9 @@
+import { readCash, CashUnavailable } from "@/lib/cash-read";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  ImportPage,
-  type CategoryHistoryItem,
-} from "@/components/imports/import-page";
+import { ImportPage } from "@/components/imports/import-page";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { createClient } from "@/lib/supabase/server";
-import type { Account, CreditCard } from "@/types/account";
-import type { Category } from "@/types/category";
 
 type ImportRoutePageProps = {
   searchParams?: Promise<{
@@ -31,42 +27,13 @@ export default async function ImportRoutePage({
     redirect("/login");
   }
 
-  const [categoriesResult, accountsResult, cardsResult, historyResult] =
-    await Promise.all([
-      supabase
-        .from("categories")
-        .select("id, user_id, name, color, type, created_at, updated_at")
-        .eq("user_id", user.id)
-        .order("name"),
-      supabase
-        .from("accounts")
-        .select(
-          "id, user_id, name, bank, type, initial_balance, color, created_at, updated_at",
-        )
-        .eq("user_id", user.id)
-        .order("name"),
-      supabase
-        .from("credit_cards")
-        .select(
-          "id, user_id, account_id, name, bank, brand, credit_limit, used_amount, closing_day, due_day, color, created_at, updated_at",
-        )
-        .eq("user_id", user.id)
-        .order("name"),
-      // Histórico já categorizado para aprender categorias automaticamente.
-      supabase
-        .from("transactions")
-        .select("title, category_id")
-        .eq("user_id", user.id)
-        .not("category_id", "is", null)
-        .order("transaction_date", { ascending: false })
-        .limit(1000),
-    ]);
-
-  const categories = (categoriesResult.data ?? []) as Category[];
-  const accounts = (accountsResult.data ?? []) as Account[];
-  const cards = (cardsResult.data ?? []) as CreditCard[];
-  const history = (historyResult.data ?? []) as CategoryHistoryItem[];
-
+  const data = await readCash(supabase);
+  if (!data) return <CashUnavailable />;
+  const { categories, accounts, cards } = data;
+  const history = data.transactions
+    .filter((t) => t.category_id)
+    .slice(0, 1000)
+    .map((t) => ({ title: t.title, category_id: t.category_id! }));
   const attempt = params?.attempt;
   const receipt =
     attempt && /^[0-9a-f-]{36}$/.test(attempt)

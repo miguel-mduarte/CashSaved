@@ -1,13 +1,9 @@
+import { Opening } from "@/components/accounts/opening";
 import { Plus, Wallet } from "lucide-react";
 import { createAccount } from "@/actions/accounts";
 import { BankPicker } from "@/components/accounts/bank-picker";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
@@ -49,6 +45,9 @@ export function AccountForm({ embedded = false }: { embedded?: boolean }) {
               name="initial_balance"
               allowNegative
             />
+          </Field>
+          <Field>
+            <Opening />
           </Field>
         </div>
 

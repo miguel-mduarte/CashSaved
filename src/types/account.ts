@@ -46,6 +46,8 @@ export type Account = {
   bank: string | null;
   type: AccountType;
   initial_balance: number | string;
+  opening_date?: string | null;
+  currentBalance?: number | null;
   color: string | null;
   created_at: string;
   updated_at: string;
@@ -68,7 +70,7 @@ export type CreditCard = {
 };
 
 export type AccountsSummary = {
-  totalBalance: number;
+  totalBalance: number | null;
   totalLimit: number;
   usedLimit: number;
   availableLimit: number;

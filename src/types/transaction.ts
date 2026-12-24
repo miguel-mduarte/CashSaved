@@ -5,6 +5,7 @@ export type TransactionType = (typeof transactionTypes)[number];
 export type TransactionFilterType = (typeof transactionFilterTypes)[number];
 
 export type Transaction = {
+  invoice_entry?: boolean;
   id: string;
   user_id: string;
   category_id: string | null;

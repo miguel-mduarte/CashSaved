@@ -82,6 +82,8 @@ export type ForecastPlannedItem = {
 };
 
 export type ForecastMonth = {
+  cashDays?: { date: string; income: number; expenses: number }[];
+  asOf?: string;
   key: string;
   label: string;
   startDate: string;
@@ -103,6 +105,7 @@ export type ForecastMonth = {
 };
 
 export type ForecastInput = {
+  reference?: Date;
   transactions: Transaction[];
   plannedExpenses: PlannedExpense[];
   plannedExpenseOverrides: PlannedExpenseOverride[];

@@ -1,4 +1,5 @@
 "use client";
+import { Opening } from "@/components/accounts/opening";
 
 import { useOptimistic, useTransition, useState } from "react";
 import { Landmark, SquareCheck, Trash2, X } from "lucide-react";
@@ -21,12 +22,7 @@ import {
 } from "@/actions/accounts";
 import { BankPicker } from "@/components/accounts/bank-picker";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -41,15 +37,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/formatters";
-import {
-  accountTypeLabels,
-  accountTypes,
-  type Account,
-} from "@/types/account";
+import { accountTypeLabels, accountTypes, type Account } from "@/types/account";
 
 type OptimisticAction =
-  | { type: "delete"; id: string }
-  | { type: "bulk-delete"; ids: string[] };
+  { type: "delete"; id: string } | { type: "bulk-delete"; ids: string[] };
 
 function EditAccountForm({
   account,
@@ -109,6 +100,9 @@ function EditAccountForm({
               allowNegative
               defaultValue={Number(account.initial_balance)}
             />
+          </Field>
+          <Field>
+            <Opening date={account.opening_date} />
           </Field>
         </div>
 
@@ -266,8 +260,8 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
           ) : (
             <div className="divide-y divide-border">
               {optimisticAccounts.map((account) => {
-                const balance = Number(account.initial_balance);
-                const isNegative = balance < 0;
+                const balance = account.currentBalance;
+                const isNegative = balance != null && balance < 0;
 
                 return (
                   <div
@@ -312,16 +306,21 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
                             : "font-semibold"
                         }
                       >
-                        {formatCurrency(balance)}
+                        {balance == null ? "Pendente" : formatCurrency(balance)}
                       </div>
-                      <div className="text-xs text-muted-foreground">Saldo</div>
+                      <div className="text-xs text-muted-foreground">
+                        Saldo atual
+                      </div>
                     </div>
                     <RowActions
                       menuLabel={`Ações de ${account.name}`}
                       editTitle="Editar conta"
                       editDescription="Atualize os dados e o saldo inicial da conta."
                       editForm={(onClose) => (
-                        <EditAccountForm account={account} onSuccess={onClose} />
+                        <EditAccountForm
+                          account={account}
+                          onSuccess={onClose}
+                        />
                       )}
                       deleteTitle="Excluir conta?"
                       deleteDescription={`A conta "${account.name}" será removida permanentemente.`}
@@ -339,8 +338,8 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Excluir {selected.size}{" "}
-              {selected.size === 1 ? "conta" : "contas"}?
+              Excluir {selected.size} {selected.size === 1 ? "conta" : "contas"}
+              ?
             </AlertDialogTitle>
             <AlertDialogDescription>
               As transações vinculadas ficarão sem conta. Esta ação não pode ser

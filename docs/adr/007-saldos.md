@@ -1,0 +1,20 @@
+# 007 · Abertura, caixa e projeção
+
+## Decisão e limites
+
+A base D6 usava o líquido do extrato para sugerir a abertura. Com abertura real zero, entrada de R$ 1.000 e saída de R$ 200, aceitar a sugestão e importar no mês projetava R$ 1.600. A abertura deve ser confirmada independentemente. O saldo esperado é R$ 800. A compra de R$ 900 deixa déficit de R$ 100.
+
+- A data de referência usa America/Sao_Paulo. O saldo de abertura é anterior ao primeiro lançamento daquele dia. A soma em centavos inclui a data, ignora lançamentos anteriores para essa conta e mantém o histórico visível. Datas sem horário continuam civis. Abertura no meio do mês substitui o histórico anterior no caixa da conta. O resultado mensal do painel continua mostrando o fluxo do período até hoje.
+- Conta sem abertura confirmada permanece pendente. Não copiar balance_date antigo, data de criação ou primeiro lançamento. Informar a abertura na edição. Criar a conta durante a importação continua sendo uma ação independente da confirmação do lote.
+- Conta só recebe movimentos vinculados diretamente a ela. Em Transações, editar uma despesa bancária e marcar pagamento de fatura quando as compras já estiverem no cartão. Esse pagamento reduz o caixa, sem repetir consumo no painel. Confirmar também os lançamentos de cartão conciliados com a fatura. A confirmação é manual, sem vínculo automático por valor, data ou título. Movimentos sem origem ou cartões pendentes impedem recomendações. Conferir novamente após exclusão, troca de origem ou substituição de lançamento.
+- Na previsão, a baixa manual altera is_skipped por ocorrência e preserva os ajustes. Não cria um lançamento. Desfazer restaura o efeito projetado. Previsões vencidas no mês em curso exigem revisão antes de simular. Itens anteriores à janela não são carregados como dívida automática.
+- O cenário reúne as contas, não considera cheque especial e assume vencimento na data da compra e no mesmo dia dos próximos meses, limitado ao fim de cada mês. Não infere fechamento real de cartão. A simulação debita saídas antes dos créditos futuros do mesmo dia. Lançamentos de hoje já registrados contam como realizados. Uma entrada no dia 30 não paga uma compra no dia 15. Viabilidade exige cobertura diária e prazo integral. Mantidas as faixas de risco e a distribuição dos centavos.
+- A função cash_snapshot retorna uma visão consistente por titular sob RLS. Erro ou resposta incompleta impede cálculo. A lista é paginada no servidor Next em grupos de 100 após os filtros, ordenada por data, criação e ID. O recorte de mil itens para sugestão de categoria não alimenta somas. A função agrega o histórico completo, com custo proporcional ao volume. Antes de ampliar escala, medir latência, memória e tamanho da resposta. Uma nova navegação pode refletir escritas posteriores.
+
+## Verificação e implantação
+
+Rodar npm run check e o [ensaio local](../agentes/dados.md). Testar migração de base com balance_date, isolamento entre titulares, recusa anônima, 1.001 e 5.000 movimentos, virada de mês, reenvio, falhas e baixa manual. Testes de [caixa](../../tests/saldos.test.mjs) e [banco](../../tests/banco.test.mjs).
+
+Antes de implantação autorizada, inventariar em leitura tipos, nulos e datas históricas, vínculos ausentes, tabelas e funções, travas e dependências. Conferir limites de resposta com volume representativo. Renovar backup D6, guardar chave separada e restaurar em isolamento preservando origem, recibos, ordem e horários. Interromper em qualquer divergência. O [incremento](../../database/migrations/20261224_07_cash.sql) é aditivo, falha sem aguardar contenção e não recalcula dados. Publicar banco antes do cliente, atualizar cache PostgREST, validar permissões e contagens e drenar clientes antigos. A prévia contra um banco D6 não dispõe da nova função.
+
+Antes do commit, reverter a transação em falha. Depois, suspender gravações afetadas sob autorização, preservar aberturas, marcações e baixas e corrigir para frente. Não restaurar backup sobre novas gravações ou reativar recomendações antigas. Incluir opening_date e invoice_entry na próxima rotina de recuperação.
