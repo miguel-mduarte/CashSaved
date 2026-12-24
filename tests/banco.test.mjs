@@ -234,7 +234,7 @@ async function ownership(db) {
   );
   const transaction = await idOf(insert, [bia]);
   const operation = await idOf(
-    "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date) values($1,$2,$3,'buy',1,1,current_date)",
+    "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date) values($1,$2,$3,'buy',1,1,'2025-01-01')",
     [bia, portfolio, asset],
   );
   const pairs = [
@@ -252,7 +252,7 @@ async function ownership(db) {
       "portfolio_id",
       foreign.portfolios,
       "user_id,asset_id,type,quantity,price,transaction_date",
-      `$1,'${asset}','buy',1,1,current_date`,
+      `$1,'${asset}','buy',1,1,'2025-01-01'`,
     ],
     ...[
       ["account_id", "accounts"],
@@ -597,4 +597,124 @@ test("D5 • identifica por destino e protege confirmação e revisão", async (
   await db.exec("reset role; set role anon");
   await assert.rejects(review([x]), denied);
   await assert.rejects(save([x], ana, revision), denied);
+});
+
+test("D6 • protege a posição em escrita direta, edição e exclusão", async (t) => {
+  const db = await database(t);
+  await db.exec(read("schema.sql"));
+  await login(db, ana);
+  await db.exec(
+    "insert into profiles(id) values(auth.uid());insert into portfolios(user_id,name) values(auth.uid(),'D6');insert into assets(symbol,name,type,market) values('D6','D6','stock','B3')",
+  );
+  const write = (type, qty, day, price = 1, currency = "BRL") =>
+    db.query(
+      "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date,currency) select auth.uid(),p.id,a.id,$1,$2,$3,$4,$5 from portfolios p cross join assets a",
+      [type, qty, price, day, currency],
+    );
+  await write("buy", 10, "2025-01-02");
+  await assert.rejects(write("sell", 6, "2025-01-01"), { code: "P6001" });
+  await write("sell", 7, "2025-01-05");
+  await assert.rejects(write("sell", 4, "2025-01-03"), { code: "P6001" });
+  await assert.rejects(
+    db.exec("delete from investment_transactions where type='buy'"),
+    { code: "P6001" },
+  );
+  await assert.rejects(
+    db.exec("update investment_transactions set quantity=4 where type='buy'"),
+    { code: "P6001" },
+  );
+  await assert.rejects(write("buy", "0.000000004", "2025-01-03"), {
+    code: "23514",
+  });
+  await assert.rejects(write("buy", 1, "2025-01-03", "1.123456789"), {
+    code: "23514",
+  });
+  await assert.rejects(write("buy", 1, "2025-01-03", 1, "USD"), {
+    code: "23514",
+  });
+  await write("sell", 3, "2025-01-05");
+  assert.equal(
+    (await db.query("select count(*)::int n from investment_transactions"))
+      .rows[0].n,
+    3,
+  );
+});
+
+test("D6 • migração recusa venda descoberta e preserva ordem e escala do legado", async (t) => {
+  const db = await database(t);
+  const migration = "20261224_06_investment_positions.sql";
+  await db.exec(read("migrations/" + baseline));
+  for (const name of readdirSync("database/migrations").sort()) {
+    if (name > baseline && name < migration && name.endsWith(".sql"))
+      await db.exec(read("migrations/" + name));
+  }
+  await db.exec(`insert into profiles(id) values('${ana}');
+ insert into portfolios(user_id,name) values('${ana}','P');
+ insert into assets(symbol,name,type,market) values('ATIVO','Teste','stock','B3');
+ insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date)
+ select p.user_id,p.id,a.id,'sell',1,2,'2025-02-02' from portfolios p cross join assets a where a.symbol='ATIVO';`);
+  const up = read("migrations/" + migration);
+  await assert.rejects(db.exec(up), { code: "P0001" });
+  await db.exec("rollback");
+  const count = async () =>
+    (await db.query("select count(*)::int n from investment_transactions"))
+      .rows[0].n;
+  assert.equal(await count(), 1);
+  await db.exec(
+    "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date) select p.user_id,p.id,a.id,'buy',1.00000001,1,'2025-02-01' from portfolios p cross join assets a where a.symbol='ATIVO'",
+  );
+  await db.exec(up);
+  await login(db, ana);
+  const snapshot = async () =>
+    (await db.query("select investment_snapshot()->'transactions' as rows"))
+      .rows[0].rows;
+  const items = await snapshot();
+  assert.equal(items[1].quantity, "1.00000001");
+  assert.equal(items[1].position_order, null);
+  await assert.rejects(
+    db.exec("delete from investment_transactions where type='buy'"),
+    { code: "P6001" },
+  );
+  assert.deepEqual(await snapshot(), items);
+  await db.exec("reset role;set role anon");
+  await assert.rejects(snapshot(), denied);
+});
+
+test("D6 • RPC desfaz ativo órfão, valida reenvio e inclui mais de mil operações", async (t) => {
+  const db = await database(t);
+  await db.exec(read("schema.sql"));
+  await login(db, ana);
+  await db.exec(
+    "insert into profiles(id) values(auth.uid()); insert into portfolios(user_id,name) values(auth.uid(),'P'),(auth.uid(),'Q')",
+  );
+  const submit = (type, price = 2) =>
+    db.query(
+      "select record_investment($1,id,'ATIVO','B3','Fictício','stock',$2,1,$3,0,'2025-01-01',null) from portfolios where name='P'",
+      [ana, type, price],
+    );
+  await assert.rejects(submit("sell"), { code: "P6001" });
+  assert.equal((await db.query("select id from assets")).rows.length, 0);
+  await submit("buy");
+  await submit("buy");
+  await assert.rejects(submit("buy", 5), { code: "22023" });
+  await assert.rejects(
+    db.exec(
+      "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date) select auth.uid(),p.id,a.id,'sell',1,2,'2025-01-01' from portfolios p cross join assets a where p.name='Q'",
+    ),
+    { code: "P6001" },
+  );
+  await db.exec(
+    "insert into investment_transactions(user_id,portfolio_id,asset_id,type,quantity,price,transaction_date) select auth.uid(),p.id,a.id,'dividend',0,2,'2025-01-01' from portfolios p cross join assets a cross join generate_series(1,1000) where p.name='P'",
+  );
+  const { rows } = await db.query(
+    "select jsonb_array_length(investment_snapshot()->'transactions') n",
+  );
+  assert.equal(rows[0].n, 1001);
+  await db.exec("reset role;set role anon");
+  await assert.rejects(
+    db.query(
+      "select record_investment(null,null,null,null,null,null,null,null,null,null,null,null)",
+    ),
+    denied,
+  );
 });

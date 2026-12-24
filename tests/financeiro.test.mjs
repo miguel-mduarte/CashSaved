@@ -73,6 +73,7 @@ test("CSV mantém delimitador e aspas contidos na descrição", () => {
 test("posição considera custos e venda parcial sem misturar dividendos", () => {
   const tx = (type, day, quantity, price, fees) => ({
     type,
+    currency: "BRL",
     transaction_date: "2026-01-0" + day,
     asset_id: "a",
     portfolio_id: "p",
@@ -81,7 +82,7 @@ test("posição considera custos e venda parcial sem misturar dividendos", () =>
     fees,
   });
   const result = calculateInvestmentMetrics({
-    assets: [{ id: "a" }],
+    assets: [{ id: "a", currency: "BRL" }],
     portfolios: [{ id: "p" }],
     transactions: [
       tx("sell", 2, 1, 15, 1),
@@ -98,7 +99,7 @@ test("posição considera custos e venda parcial sem misturar dividendos", () =>
       result.totalInvested,
       result.totalIncome,
     ],
-    [1, 11, 3, 11, 3],
+    ["1", "11", "3", "11", "3"],
   );
 });
 
@@ -134,4 +135,60 @@ test("D3 • painel concilia saldo e categoria em centavos", () => {
   });
   assert.equal(metrics.monthlyBalance, 0);
   assert.equal(metrics.categoryBreakdown[0].amount, 0.3);
+});
+
+const movement = (type, quantity, price, seq, fees = 0) => ({
+  type,
+  quantity: String(quantity),
+  price: String(price),
+  fees: String(fees),
+  asset_id: "a",
+  portfolio_id: "p",
+  currency: "BRL",
+  transaction_date: "2025-02-01",
+  position_order: String(seq),
+  created_at: "2025-02-01T00:00:00Z",
+});
+const metrics = (transactions) =>
+  calculateInvestmentMetrics({
+    transactions,
+    assets: [{ id: "a", currency: "BRL" }],
+    portfolios: [{ id: "p" }],
+  });
+test("D6 • zera frações e preserva o lucro e os proventos depois da saída", () => {
+  const rows = [
+    movement("buy", "0.1", 10, 1),
+    movement("buy", "0.2", 10, 2),
+    movement("sell", "0.3", 20, 3, 1),
+    movement("dividend", 0, 10, 4, 2),
+  ];
+  const m = metrics(rows);
+  assert.equal(m.holdingsCount, 0);
+  assert.equal(m.realized, "2");
+  assert.equal(m.totalIncome, "10");
+  assert.equal(m.netIncome, "8");
+  assert.deepEqual(metrics([...rows].reverse()), m);
+  const reopened = metrics([...rows, movement("buy", 1, 40, 5)]);
+  assert.equal(reopened.realized, "2");
+  assert.equal(reopened.totalInvested, "40");
+});
+test("D6 • histórico incompleto, posição negativa ou moeda incompatível não geram totais", () => {
+  const buy = movement("buy", 10, 1, 2);
+  for (const rows of [
+    [buy, movement("sell", 1, 3, 1)],
+    [{ ...buy, currency: "USD" }],
+    [{ ...buy, asset_id: "x" }],
+    [{ ...buy, type: "split" }],
+  ])
+    assert.throws(() => metrics(rows));
+});
+test("D6 • mais de mil compras conservam as oito casas", () => {
+  const rows = Array.from({ length: 1001 }, (_, i) =>
+    movement("buy", "0.00000001", "0.00000001", i + 1),
+  );
+  assert.equal(metrics(rows).holdings[0].quantity, "0.00001001");
+  assert.equal(
+    metrics([movement("buy", "999999999999.99999999", 1, 1)]).totalInvested,
+    "999999999999.99999999",
+  );
 });

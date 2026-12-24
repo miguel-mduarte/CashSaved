@@ -72,6 +72,31 @@ export async function review(url, key, session, read, db) {
         ? route.continue()
         : route.abort(),
     );
+    await page.goto(origin + "/dashboard/investments");
+    await page.getByText("Resultado realizado em vendas").waitFor();
+    await page
+      .getByText(/R\$\s*14,00/)
+      .first()
+      .waitFor();
+    await page
+      .getByText(/R\$\s*30,00/)
+      .first()
+      .waitFor();
+    await page.getByRole("button", { name: "Nova operação" }).click();
+    await page.locator("#asset-symbol").fill("D6WEB");
+    await page.locator('[name="asset_name"]').fill("Ativo de teste");
+    await page.locator("#operation-quantity").fill("0.00000001");
+    await page.locator("#operation-price").fill("10.12345678");
+    await page
+      .getByRole("button", { name: "Registrar operação" })
+      .press("Enter");
+    await page.waitForURL(
+      (u) => u.searchParams.get("status") === "operation-created",
+    );
+    await page.getByText("D6WEB", { exact: true }).first().waitFor();
+    console.log(
+      "D6 • custo, resultado realizado e nova compra com oito casas.",
+    );
     async function confirm(stale) {
       await page.goto(origin + "/dashboard/import");
       await page.locator('input[type="file"]').setInputFiles({
@@ -167,6 +192,13 @@ export async function review(url, key, session, read, db) {
     await page.goto(origin + "/dashboard/import?attempt=" + receipt.request_id);
     await page.reload();
     await page.getByText(/Confirmação encontrada/).waitFor();
+    await page.goto(origin + "/dashboard/investments");
+    await page.getByText("0,00000001", { exact: true }).waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     console.log("D5 • manter ambos, recibo após recarga e teclado a 390 px.");
     console.log(
       "Revisão autenticada: edição concorrente preservada e substituição confirmada.",

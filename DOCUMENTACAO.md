@@ -170,7 +170,7 @@ Projeta os próximos **12 meses** combinando transações reais + receitas/despe
 - **Catálogo global de ativos** (`assets`): símbolo, nome, tipo (`stock`/`etf`/`fii`/`crypto`/`fixed_income`/`other`), mercado, moeda.
 - **Cache de cotação** (`asset_prices`).
 - **Carteiras** (`portfolios`): com carteira padrão única por usuário.
-- **Operações no schema** (`investment_transactions`): `buy`, `sell`, `dividend`, `interest`, `split`, `transfer_in`, `transfer_out`, `fee`, com quantidade, preço e taxas.
+- [Posições em BRL](docs/adr/006-posicoes.md) com compras, vendas e dividendos. Juros anteriores compatíveis podem ser lidos. O banco rejeita saldo negativo em qualquer ponto do histórico. A tela separa custo de aquisição, ganho realizado e proventos brutos e líquidos.
 - Métricas em `src/lib/investment-metrics.ts`; componentes `investment-overview`, `portfolio-form`, `operation-form`.
 
 ### 5.8 Perfil, Tema e Ajuda (menu do usuário)
@@ -243,6 +243,8 @@ Convenções:
 | `20261223_02_atomic_import.sql` | Substituição transacional e controle de versão |
 | `20261223_03_money.sql` | Precisão monetária e limites de valores |
 | [20261223_04_civil_dates_and_links.sql](database/migrations/20261223_04_civil_dates_and_links.sql) | [Datas, origem e categorias](docs/adr/004-datas-e-vinculos.md), PostgreSQL 16+ |
+| [20261224_05_import_identity.sql](database/migrations/20261224_05_import_identity.sql) | Identidade bancária e recibos |
+| [20261224_06_investment_positions.sql](database/migrations/20261224_06_investment_positions.sql) | Posições, ordem e precisão de investimentos |
 
 ## 9. Estrutura de pastas
 

@@ -64,15 +64,16 @@ export type InvestmentTransaction = {
   fees: string;
   currency: string;
   transaction_date: string;
-  notes: string | null;
+  notes?: string | null;
+  position_order: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export type Holding = {
   asset_id: string;
-  quantity: number;
-  average_cost: number;
-  invested: number;
-  realized_pnl: number;
+  quantity: string;
+  average_cost: string;
+  invested: string;
+  realized_pnl: string;
 };
